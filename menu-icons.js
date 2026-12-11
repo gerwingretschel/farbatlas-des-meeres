@@ -14,9 +14,39 @@
     .top .menu-icon:hover::after,.top .menu-icon:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
     .top .menu-icon[aria-current="page"]{background:#24bfd0;color:#062d40;border-color:#24bfd0}
     .top .menu-icon:focus-visible{outline:3px solid #24bfd0;outline-offset:2px}
+    .page-scroll-top-wrap{display:flex;justify-content:center;margin:26px 0 8px}
+    .page-scroll-top{position:relative;width:46px;height:46px;padding:10px;border:0;border-radius:50%;display:grid;place-items:center;background:#062d40;color:#fff;cursor:pointer}
+    .page-scroll-top svg{width:24px;height:24px}
+    .page-scroll-top::after{content:attr(data-label);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translate(-50%,4px);padding:7px 10px;border-radius:8px;background:#062d40;color:#fff;font-size:14px;font-weight:700;line-height:1.2;white-space:nowrap;box-shadow:0 4px 12px #0004;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s,transform .15s,visibility .15s;z-index:20}
+    .page-scroll-top:hover::after,.page-scroll-top:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
+    .page-scroll-top:focus-visible{outline:3px solid #24bfd0;outline-offset:2px}
     .access-stack#login-section{scroll-margin-top:120px}
   `;
   document.head.append(style);
+
+  function addPageTopButton(container, scrollTarget = window) {
+    if (!container || container.querySelector(':scope > .page-scroll-top-wrap')) return;
+    const wrapper = document.createElement('div');
+    wrapper.className = 'page-scroll-top-wrap';
+    wrapper.innerHTML = '<button class="page-scroll-top" type="button" data-label="Gehe zum Anfang der Seite" aria-label="Gehe zum Anfang der Seite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6M5 3h14"/></svg></button>';
+    wrapper.querySelector('button').addEventListener('click', () => {
+      scrollTarget.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    container.append(wrapper);
+  }
+
+  window.FarbatlasAddPageTopButton = addPageTopButton;
+
+  function installPageTopButtons() {
+    addPageTopButton(document.getElementById('atlas'));
+    addPageTopButton(document.getElementById('learning'));
+    const helpBody = document.getElementById('helpBody');
+    if (helpBody) {
+      const helpObserver = new MutationObserver(() => addPageTopButton(helpBody, helpBody));
+      helpObserver.observe(helpBody, { childList: true });
+      addPageTopButton(helpBody, helpBody);
+    }
+  }
 
   function updateActiveMenu() {
     const isVisible = (id) => {
@@ -38,6 +68,14 @@
 
   document.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
+    if (event.target.closest('.top a[href="#login-section"]')) {
+      document.getElementById('atlas')?.classList.remove('hidden');
+      document.getElementById('learning')?.classList.add('hidden');
+      document.getElementById('learningMaterials')?.classList.add('hidden');
+      document.getElementById('helpModal')?.classList.add('hidden');
+      updateActiveMenu();
+      return;
+    }
     if (event.target.closest('.top .menu-icon, #materialsClose, #exit, #home, #helpClose') || event.target.id === 'helpModal') {
       setTimeout(updateActiveMenu, 0);
     }
@@ -46,9 +84,13 @@
     if (event.key === 'Escape') setTimeout(updateActiveMenu, 0);
   }, true);
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', updateActiveMenu, { once: true });
+    document.addEventListener('DOMContentLoaded', () => {
+      updateActiveMenu();
+      installPageTopButtons();
+    }, { once: true });
   } else {
     updateActiveMenu();
+    installPageTopButtons();
   }
 
   [

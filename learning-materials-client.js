@@ -617,6 +617,7 @@
         <div id="materialsBreadcrumbs" class="materials-breadcrumbs"></div>
         <div class="materials-layout"><nav id="materialsTree" class="materials-tree" aria-label="Materialordner"></nav><div id="materialsContent" class="materials-content"></div></div>
       </section>`);
+    window.FarbatlasAddPageTopButton?.(q('#learningMaterials'));
     q('#learningMaterialsBtn').onclick = openLibrary;
     q('#materialsClose').onclick = () => leaveLibrary('#atlas');
     q('#materialsNewFolder').onclick = createFolder;

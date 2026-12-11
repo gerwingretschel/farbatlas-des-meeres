@@ -6,6 +6,7 @@ import vm from 'node:vm';
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const server = read('netlify/functions/farbatlas.mjs');
 const client = read('learning-materials-client.js');
+const menuIcons = read('menu-icons.js');
 const styles = read('learning-materials.css');
 const viewer = read('learning-materials-viewer.js');
 const serviceWorker = read('farbatlas-sw.js');
@@ -114,6 +115,16 @@ test('learning materials has an accessible icon-only header button', () => {
   assert.match(button, /data-label="Lernmaterialien" aria-label="Lernmaterialien"/);
   assert.match(button, /<svg\b/);
   assert.doesNotMatch(button, />\s*Lernmaterialien\s*<\/button>/);
+});
+
+test('major views provide an accessible end-of-page scroll-to-top button', () => {
+  assert.match(menuIcons, /data-label="Gehe zum Anfang der Seite" aria-label="Gehe zum Anfang der Seite"/);
+  assert.match(menuIcons, /scrollTarget\.scrollTo\(\{ top: 0, behavior: 'smooth' \}\)/);
+  assert.match(menuIcons, /addPageTopButton\(document\.getElementById\('atlas'\)\)/);
+  assert.match(menuIcons, /addPageTopButton\(document\.getElementById\('learning'\)\)/);
+  assert.match(menuIcons, /addPageTopButton\(helpBody, helpBody\)/);
+  assert.match(client, /FarbatlasAddPageTopButton\?\.\(q\('#learningMaterials'\)\)/);
+  assert.match(menuIcons, /\.page-scroll-top:hover::after/);
 });
 
 test('PDF download progress appears directly below its material link', () => {
