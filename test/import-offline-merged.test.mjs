@@ -94,6 +94,7 @@ test('application scripts are network-first so a deploy cannot keep stale v4/v5 
   assert.match(worker, /farbatlas-app-shell-v13-learning-materials/);
   assert.match(worker, /isApplicationCode/);
   assert.match(worker, /fetch\(request, \{ cache: 'no-store' \}\)/);
+  assert.match(worker, /'\/menu-icons\.js'/);
   const networkFirst = worker.slice(worker.indexOf('if (isApplicationCode)'), worker.indexOf("event.respondWith(caches.match", worker.indexOf('if (isApplicationCode)')));
   assert.ok(networkFirst.indexOf('fetch(request') < networkFirst.indexOf('caches.match(request)'));
 });

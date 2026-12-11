@@ -584,7 +584,7 @@
     if (q('#learningMaterialsBtn')) return;
     const learn = q('#learnBtn');
     if (!learn) return;
-    learn.insertAdjacentHTML('afterend', '<button class="btn ghost" id="learningMaterialsBtn">📚 Lernmaterialien</button>');
+    learn.insertAdjacentHTML('afterend', '<button class="btn ghost menu-icon" id="learningMaterialsBtn" data-label="Lernmaterialien" aria-label="Lernmaterialien"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11.5A2.5 2.5 0 0 1 19 7v12.5H7a2 2 0 0 1-2-2z"/><path d="M5 17.5c0-1.1.9-2 2-2h12M9 8h6m-6 3h6"/></svg></button>');
     const main = q('main');
     main.insertAdjacentHTML('beforeend', `
       <section id="learningMaterials" class="learning-materials hidden">

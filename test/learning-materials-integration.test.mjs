@@ -106,6 +106,15 @@ test('offline preparation is separate from image preparation and persists PDFs i
   assert.match(client, /navigator\.storage/);
 });
 
+test('learning materials has an accessible icon-only header button', () => {
+  const button = client.match(/learn\.insertAdjacentHTML\('afterend', '([^']+)'\);/)?.[1];
+  assert.ok(button);
+  assert.match(button, /class="btn ghost menu-icon"/);
+  assert.match(button, /data-label="Lernmaterialien" aria-label="Lernmaterialien"/);
+  assert.match(button, /<svg\b/);
+  assert.doesNotMatch(button, />\s*Lernmaterialien\s*<\/button>/);
+});
+
 test('viewer provides zoom, touch pinch, fullscreen, spreads and thumbnails', () => {
   assert.match(viewer, /pdfZoom/);
   assert.match(viewer, /pinchDistance/);

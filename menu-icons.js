@@ -1,0 +1,69 @@
+(() => {
+  const icons = {
+    atlas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5c3.1-1.2 6.1-.8 9 1.2v13c-2.9-2-5.9-2.4-9-1.2z"/><path d="M21 5.5c-3.1-1.2-6.1-.8-9 1.2v13c2.9-2 5.9-2.4 9-1.2z"/><path d="M6 9h3M6 12h3m6-3h3m-3 3h3"/></svg>',
+    learn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9Z"/><path d="M6 11v5c3.7 3 8.3 3 12 0v-5M22 9v6"/></svg>',
+    help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.7 1.2c-.8 1.1-2.3 1.2-2.3 3M12 17h.01"/></svg>',
+    login: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.5 3-5.2 6.5-5.2s5.8 1.7 6.5 5.2M16 8h6m-2 0v3m-3-3v2"/></svg>'
+  };
+
+  const style = document.createElement('style');
+  style.textContent = `
+    .top .menu-icon{position:relative;width:46px;height:46px;padding:10px;display:grid;place-items:center;flex:0 0 auto}
+    .top .menu-icon svg{width:24px;height:24px}
+    .top .menu-icon::after{content:attr(data-label);position:absolute;top:calc(100% + 8px);left:50%;transform:translate(-50%,-4px);padding:7px 10px;border-radius:8px;background:#062d40;color:#fff;font-size:14px;font-weight:700;line-height:1.2;white-space:nowrap;box-shadow:0 4px 12px #0004;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s,transform .15s,visibility .15s;z-index:20}
+    .top .menu-icon:hover::after,.top .menu-icon:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
+    .top .menu-icon:focus-visible{outline:3px solid #24bfd0;outline-offset:2px}
+    .access-stack#login-section{scroll-margin-top:120px}
+  `;
+  document.head.append(style);
+
+  [
+    ['#atlasBtn', 'Atlas', icons.atlas],
+    ['#learnBtn', 'Lernmodus', icons.learn],
+    ['#helpBtn', 'Anleitung', icons.help]
+  ].forEach(([selector, label, icon]) => {
+    const button = document.querySelector(selector);
+    if (!button) return;
+    button.classList.add('menu-icon');
+    button.dataset.label = label;
+    button.setAttribute('aria-label', label);
+    button.innerHTML = icon;
+  });
+
+  const login = document.createElement('a');
+  login.href = '#login-section';
+  login.className = 'btn ghost menu-icon';
+  login.dataset.label = 'Kursleiter- und Adminlogin';
+  login.setAttribute('aria-label', 'Zum Kursleiter- und Adminlogin');
+  login.innerHTML = icons.login;
+  document.querySelector('.top')?.append(login);
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const accessStack = document.querySelector('.access-stack');
+    if (accessStack) accessStack.id = 'login-section';
+  }, { once: true });
+
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return;
+    const adminToggle = event.target.closest('#adminToggle');
+    const courseToggle = event.target.closest('#courseToggle');
+    const datasetToggle = event.target.closest('#datasetToggle');
+    if (!adminToggle && !courseToggle && !datasetToggle) return;
+
+    const panel = document.querySelector(adminToggle ? '#adminPanel' : courseToggle ? '#coursePanel' : '#datasetPanel');
+    if (!panel) return;
+    if (!panel.classList.contains('hidden')) {
+      panel.classList.add('hidden');
+      event.stopImmediatePropagation();
+      return;
+    }
+
+    if (adminToggle) {
+      document.querySelector('#adminPassword').value = '';
+    }
+    if (courseToggle) {
+      document.querySelector('#courseUsername').value = '';
+      document.querySelector('#coursePassword').value = '';
+    }
+  }, true);
+})();
