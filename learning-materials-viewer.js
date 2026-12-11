@@ -38,6 +38,36 @@
   }[character]));
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+  function showToolbarTooltip(button) {
+    const tooltip = q('#pdfTooltip');
+    const description = button?.dataset.tooltip;
+    if (!tooltip || !description) return;
+    tooltip.textContent = description;
+    tooltip.hidden = false;
+    button.setAttribute('aria-describedby', 'pdfTooltip');
+    const buttonRect = button.getBoundingClientRect();
+    const tooltipRect = tooltip.getBoundingClientRect();
+    const left = clamp(
+      buttonRect.left + (buttonRect.width - tooltipRect.width) / 2,
+      8,
+      window.innerWidth - tooltipRect.width - 8,
+    );
+    const below = buttonRect.bottom + tooltipRect.height + 8 <= window.innerHeight;
+    const top = below ? buttonRect.bottom + 8 : buttonRect.top - tooltipRect.height - 8;
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${clamp(top, 8, window.innerHeight - tooltipRect.height - 8)}px`;
+  }
+
+  function hideToolbarTooltip() {
+    const tooltip = q('#pdfTooltip');
+    const toolbar = q('.pdf-toolbar');
+    if (!tooltip || !toolbar) return;
+    tooltip.hidden = true;
+    for (const button of toolbar.querySelectorAll('[aria-describedby="pdfTooltip"]')) {
+      button.removeAttribute('aria-describedby');
+    }
+  }
+
   async function pdfJs() {
     if (state.pdfjs) return state.pdfjs;
     const library = await import('/vendor/pdfjs/pdf.mjs');
@@ -51,26 +81,44 @@
     document.body.insertAdjacentHTML('beforeend', `
       <section id="farbatlasPdfViewer" class="pdf-viewer hidden" role="dialog" aria-modal="true" aria-label="PDF-Lernmaterial">
         <header class="pdf-toolbar">
-          <button id="pdfClose" class="pdf-icon" title="Viewer schließen" aria-label="Viewer schließen">✕</button>
+          <button id="pdfClose" class="pdf-icon" data-tooltip="Viewer schließen" aria-label="Viewer schließen">✕</button>
           <div class="pdf-title"><strong id="pdfTitle">PDF</strong><span id="pdfStatus"></span></div>
-          <button id="pdfThumbnails" class="pdf-icon" title="Seitenübersicht ein- oder ausblenden" aria-label="Seitenübersicht">▦</button>
-          <button id="pdfPrevious" class="pdf-icon" title="Vorherige Seite" aria-label="Vorherige Seite">‹</button>
+          <button id="pdfThumbnails" class="pdf-icon" data-tooltip="Seitenübersicht ein- oder ausblenden" aria-label="Seitenübersicht">▦</button>
+          <button id="pdfPrevious" class="pdf-icon" data-tooltip="Vorherige Seite" aria-label="Vorherige Seite">‹</button>
           <label class="pdf-page-field" title="Aktuelle Seitenzahl; Zahl zum direkten Springen eingeben"><input id="pdfPage" type="number" min="1" value="1" aria-label="Seite" title="Seitennummer eingeben"><span id="pdfPageCount" title="Gesamtzahl der Seiten">/ 1</span></label>
-          <button id="pdfNext" class="pdf-icon" title="Nächste Seite" aria-label="Nächste Seite">›</button>
-          <button id="pdfZoomOut" class="pdf-icon" title="Verkleinern" aria-label="Verkleinern">−</button>
+          <button id="pdfNext" class="pdf-icon" data-tooltip="Nächste Seite" aria-label="Nächste Seite">›</button>
+          <button id="pdfZoomOut" class="pdf-icon" data-tooltip="Verkleinern" aria-label="Verkleinern">−</button>
           <input id="pdfZoom" class="pdf-zoom" type="range" min="15" max="600" step="1" value="100" aria-label="Zoomstufe" title="Zoomstufe einstellen">
-          <button id="pdfZoomIn" class="pdf-icon" title="Vergrößern" aria-label="Vergrößern">+</button>
-          <button id="pdfFitWidth" class="pdf-tool" title="Auf die verfügbare Breite einpassen" aria-label="Breite einpassen">${toolbarIcons.fitWidth}</button>
-          <button id="pdfFitPage" class="pdf-tool" title="Die ganze Seite sichtbar einpassen" aria-label="Ganze Seite">${toolbarIcons.fitPage}</button>
-          <button id="pdfFitFill" class="pdf-tool" title="Fenster vollständig füllen; Randbereiche sind durch Scrollen erreichbar" aria-label="Fenster füllen">${toolbarIcons.fitFill}</button>
-          <button id="pdfSpread" class="pdf-tool" title="Zwischen Einzel- und Doppelseitenansicht wechseln" aria-label="Doppelseitenansicht ein- oder ausschalten">${toolbarIcons.singlePage}</button>
-          <button id="pdfFullscreen" class="pdf-tool" title="Browser-Vollbild ein- oder ausschalten" aria-label="Vollbild">${toolbarIcons.fullscreen}</button>
+          <button id="pdfZoomIn" class="pdf-icon" data-tooltip="Vergrößern" aria-label="Vergrößern">+</button>
+          <button id="pdfFitWidth" class="pdf-tool" data-tooltip="Auf die verfügbare Breite einpassen" aria-label="Breite einpassen">${toolbarIcons.fitWidth}</button>
+          <button id="pdfFitPage" class="pdf-tool" data-tooltip="Die ganze Seite sichtbar einpassen" aria-label="Ganze Seite">${toolbarIcons.fitPage}</button>
+          <button id="pdfFitFill" class="pdf-tool" data-tooltip="Fenster vollständig füllen; Randbereiche sind durch Scrollen erreichbar" aria-label="Fenster füllen">${toolbarIcons.fitFill}</button>
+          <button id="pdfSpread" class="pdf-tool" data-tooltip="Zwischen Einzel- und Doppelseitenansicht wechseln" aria-label="Doppelseitenansicht ein- oder ausschalten">${toolbarIcons.singlePage}</button>
+          <button id="pdfFullscreen" class="pdf-tool" data-tooltip="Browser-Vollbild ein- oder ausschalten" aria-label="Vollbild">${toolbarIcons.fullscreen}</button>
         </header>
+        <div id="pdfTooltip" class="pdf-tooltip" role="tooltip" hidden></div>
         <div class="pdf-body">
           <aside id="pdfThumbDrawer" class="pdf-thumbs hidden" aria-label="Seitenminiaturen"><div id="pdfThumbList"></div></aside>
           <main id="pdfStage" class="pdf-stage" tabindex="0" aria-label="PDF-Seiten"><div id="pdfPages" class="pdf-pages"></div></main>
         </div>
       </section>`);
+    const toolbar = q('.pdf-toolbar');
+    toolbar.addEventListener('pointerover', (event) => {
+      const button = event.target.closest('button[data-tooltip]');
+      if (button) showToolbarTooltip(button);
+    });
+    toolbar.addEventListener('pointerout', (event) => {
+      const button = event.target.closest('button[data-tooltip]');
+      if (button && !button.contains(event.relatedTarget)) hideToolbarTooltip();
+    });
+    toolbar.addEventListener('focusin', (event) => {
+      const button = event.target.closest('button[data-tooltip]');
+      if (button) showToolbarTooltip(button);
+    });
+    toolbar.addEventListener('focusout', (event) => {
+      const button = event.target.closest('button[data-tooltip]');
+      if (button && !button.contains(event.relatedTarget)) hideToolbarTooltip();
+    });
     q('#pdfClose').onclick = close;
     q('#pdfPrevious').onclick = () => changePage(state.page - (state.spread ? 2 : 1));
     q('#pdfNext').onclick = () => changePage(state.page + (state.spread ? 2 : 1));
@@ -142,8 +190,9 @@
     q('#pdfStatus').textContent = `${Math.round(state.scale * 100)} % · ${fitLabel()}${state.meta?.offline ? ' · offline' : ''}`;
     const spreadButton = q('#pdfSpread');
     spreadButton.innerHTML = state.spread ? toolbarIcons.spread : toolbarIcons.singlePage;
-    spreadButton.title = state.spread ? 'Einzelseitenansicht einschalten' : 'Doppelseitenansicht einschalten';
-    spreadButton.setAttribute('aria-label', spreadButton.title);
+    const spreadDescription = state.spread ? 'Einzelseitenansicht einschalten' : 'Doppelseitenansicht einschalten';
+    spreadButton.dataset.tooltip = spreadDescription;
+    spreadButton.setAttribute('aria-label', spreadDescription);
     spreadButton.setAttribute('aria-pressed', String(state.spread));
     for (const [id, mode] of [['#pdfFitWidth', 'width'], ['#pdfFitPage', 'page'], ['#pdfFitFill', 'fill']]) {
       const button = q(id);
@@ -154,9 +203,13 @@
     const fullscreen = Boolean(document.fullscreenElement || q('#farbatlasPdfViewer')?.classList.contains('pdf-browser-fullscreen'));
     const fullscreenButton = q('#pdfFullscreen');
     fullscreenButton.innerHTML = fullscreen ? toolbarIcons.fullscreenExit : toolbarIcons.fullscreen;
-    fullscreenButton.title = fullscreen ? 'Vollbild beenden' : 'Vollbild starten';
-    fullscreenButton.setAttribute('aria-label', fullscreenButton.title);
+    const fullscreenDescription = fullscreen ? 'Vollbild beenden' : 'Vollbild starten';
+    fullscreenButton.dataset.tooltip = fullscreenDescription;
+    fullscreenButton.setAttribute('aria-label', fullscreenDescription);
     fullscreenButton.setAttribute('aria-pressed', String(fullscreen));
+    for (const button of [spreadButton, fullscreenButton]) {
+      if (button.matches(':hover') || button === document.activeElement) showToolbarTooltip(button);
+    }
   }
 
   async function open(blob, meta = {}) {

@@ -46,6 +46,17 @@ test('compact icon controls keep accessible German labels and active-state feedb
   assert.match(css, /\.pdf-page-field input\{width:28px;min-width:28px;height:28px/);
 });
 
+test('PDF toolbar buttons show descriptive tooltips on hover and keyboard focus', () => {
+  assert.match(viewer, /id="pdfTooltip" class="pdf-tooltip" role="tooltip" hidden/);
+  assert.match(viewer, /toolbar\.addEventListener\('pointerover'[\s\S]*showToolbarTooltip\(button\)/);
+  assert.match(viewer, /toolbar\.addEventListener\('focusin'[\s\S]*showToolbarTooltip\(button\)/);
+  assert.match(viewer, /aria-describedby', 'pdfTooltip'/);
+  assert.match(viewer, /spreadButton\.dataset\.tooltip = spreadDescription/);
+  assert.match(viewer, /fullscreenButton\.dataset\.tooltip = fullscreenDescription/);
+  assert.match(css, /\.pdf-tooltip\{position:fixed/);
+  assert.match(css, /\.pdf-tooltip\[hidden\]\{display:none\}/);
+});
+
 test('free zoom reaches 600 percent and keeps oversized pages pannable', () => {
   assert.match(viewer, /const MAX_SCALE = 6/);
   assert.match(viewer, /max="600"/);

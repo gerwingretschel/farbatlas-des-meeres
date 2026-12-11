@@ -30,6 +30,8 @@
 .pdf-tool svg{display:block;width:18px;height:18px}
 .pdf-page-field input{width:28px;min-width:28px;height:28px;padding:1px;font-size:12px;text-align:center;-moz-appearance:textfield}
 .pdf-page-field input::-webkit-outer-spin-button,.pdf-page-field input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.pdf-tooltip{position:fixed;z-index:210;max-width:min(280px,calc(100vw - 16px));padding:7px 10px;border:1px solid #78cbd4;border-radius:7px;background:#061f2b;color:#fff;font-size:12px;font-weight:600;line-height:1.35;box-shadow:0 4px 14px #0008;pointer-events:none}
+.pdf-tooltip[hidden]{display:none}
 .pdf-pages{flex-direction:column;align-items:center;gap:8px}
 .pdf-pages.spread{flex-direction:column}
 .pdf-spread-row{display:flex;align-items:flex-start;justify-content:center;gap:8px;width:max-content;min-width:100%}
