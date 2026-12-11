@@ -69,6 +69,16 @@ test('vertical touchscreen swipes continue to adjacent pages at page edges', () 
   assert.match(viewer, /else if \(!wasDragging[\s\S]*Math\.abs\(dx\) > 70/);
 });
 
+test('PDF pages form a continuous vertical stack with lazy rendering', () => {
+  assert.match(viewer, /Array\.from\(\{ length: state\.document\.numPages \}, \(_, index\) => \[index \+ 1\]\)/);
+  assert.match(viewer, /new IntersectionObserver\([\s\S]*root: stage, rootMargin: '100% 0px'/);
+  assert.match(viewer, /async function renderPage\(wrapper, generation\)/);
+  assert.match(viewer, /function scheduleCurrentPageUpdate\(\)[\s\S]*state\.page = page/);
+  assert.match(viewer, /function changePage[\s\S]*scrollToPage\(state\.page, position\)/);
+  assert.match(css, /\.pdf-pages\{flex-direction:column;align-items:center;gap:8px\}/);
+  assert.match(css, /\.pdf-spread-row\{display:flex;align-items:flex-start;justify-content:center;gap:8px/);
+});
+
 test('existing horizontal, page-key, fit and pinch controls remain intact', () => {
   assert.match(viewer, /\['ArrowRight', 'PageDown'\]/);
   assert.match(viewer, /\['ArrowLeft', 'PageUp'\]/);

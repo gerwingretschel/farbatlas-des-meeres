@@ -20,6 +20,8 @@
     swipeStart: null,
     dragStart: null,
     thumbObserver: null,
+    pageObserver: null,
+    pageUpdateFrame: 0,
   };
   const toolbarIcons = {
     fitWidth: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="6" width="14" height="12" rx="1"/><path d="M2 12h5m-5 0 3-3m-3 3 3 3m17-3h-5m5 0-3-3m3 3-3 3"/></svg>',
@@ -83,7 +85,7 @@
     q('#pdfSpread').onclick = async () => {
       state.spread = !state.spread;
       updateControls();
-      if (state.fit === 'custom') await renderPages({ center: true });
+      if (state.fit === 'custom') await renderPages({ preserveView: true });
       else await applyFit(state.fit);
     };
     q('#pdfThumbnails').onclick = toggleThumbnails;
@@ -94,6 +96,7 @@
     stage.addEventListener('pointerup', pointerUp);
     stage.addEventListener('pointercancel', pointerUp);
     stage.addEventListener('wheel', wheelZoom, { passive: false });
+    stage.addEventListener('scroll', scheduleCurrentPageUpdate, { passive: true });
     window.addEventListener('keydown', keyDown);
     window.addEventListener('resize', debounce(handleViewportChange, 180));
     screen.orientation?.addEventListener?.('change', () => setTimeout(handleViewportChange, 180));
@@ -178,6 +181,10 @@
       state.page = clamp(state.page, 1, state.document.numPages);
       buildThumbnails();
       await applyFit('width', { top: true });
+      if (state.page > 1) {
+        await nextFrame();
+        scrollToPage(state.page);
+      }
       q('#pdfStage').focus();
     } catch (error) {
       q('#pdfPages').innerHTML = `<div class="pdf-error"><h2>PDF konnte nicht geöffnet werden</h2><p>${escapeHtml(error.message || String(error))}</p></div>`;
@@ -204,6 +211,9 @@
     document.body.classList.remove('pdf-viewer-open');
     state.thumbObserver?.disconnect();
     state.thumbObserver = null;
+    state.pageObserver?.disconnect();
+    state.pageObserver = null;
+    state.rendering += 1;
     if (state.document) await state.document.destroy().catch(() => {});
     state.document = null;
     state.blob = null;
@@ -248,7 +258,7 @@
     if (!state.document) return;
     state.fit = mode;
     state.scale = clamp(await calculateFitScale(mode), MIN_SCALE, MAX_SCALE);
-    await renderPages({ center: true, top });
+    await renderPages({ preserveView: !top, top });
   }
 
   function viewRatios(stage) {
@@ -274,47 +284,135 @@
     const container = q('#pdfPages');
     const stage = q('#pdfStage');
     const ratios = preserveView ? viewRatios(stage) : { x: 0.5, y: 0.5 };
+    state.pageObserver?.disconnect();
+    state.pageObserver = null;
     container.classList.toggle('spread', state.spread);
     container.classList.toggle('is-contained', state.fit === 'page');
     container.innerHTML = '';
-    const numbers = pageNumbers();
-    const ratio = window.devicePixelRatio || 1;
-    for (const number of numbers) {
-      const page = await state.document.getPage(number);
-      if (generation !== state.rendering) return;
-      const viewport = page.getViewport({ scale: state.scale * ratio });
-      const displayWidth = viewport.width / ratio;
-      const displayHeight = viewport.height / ratio;
-      const wrapper = document.createElement('article');
-      wrapper.className = 'pdf-page';
-      wrapper.dataset.page = String(number);
-      wrapper.innerHTML = `<canvas aria-label="Seite ${number}"></canvas><span>${number}</span>`;
-      const canvas = wrapper.querySelector('canvas');
-      canvas.width = Math.ceil(viewport.width);
-      canvas.height = Math.ceil(viewport.height);
-      canvas.style.width = `${displayWidth}px`;
-      canvas.style.height = `${displayHeight}px`;
-      wrapper.style.width = `${displayWidth}px`;
-      wrapper.style.height = `${displayHeight}px`;
-      container.appendChild(wrapper);
-      await page.render({ canvasContext: canvas.getContext('2d', { alpha: false }), viewport }).promise;
-      if (generation !== state.rendering) return;
+    const firstPage = await state.document.getPage(1);
+    if (generation !== state.rendering) return;
+    const placeholder = firstPage.getViewport({ scale: state.scale });
+    const groups = state.spread
+      ? [[1], ...Array.from({ length: Math.ceil((state.document.numPages - 1) / 2) }, (_, index) => {
+        const first = index * 2 + 2;
+        return [first, first + 1].filter((number) => number <= state.document.numPages);
+      })]
+      : Array.from({ length: state.document.numPages }, (_, index) => [index + 1]);
+    for (const group of groups) {
+      const row = state.spread ? document.createElement('div') : container;
+      if (state.spread) {
+        row.className = 'pdf-spread-row';
+        container.appendChild(row);
+      }
+      for (const number of group) {
+        const wrapper = document.createElement('article');
+        wrapper.className = 'pdf-page';
+        wrapper.dataset.page = String(number);
+        wrapper.style.width = `${placeholder.width}px`;
+        wrapper.style.height = `${placeholder.height}px`;
+        wrapper.innerHTML = `<span>${number}</span>`;
+        row.appendChild(wrapper);
+      }
     }
+    state.pageObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const wrapper = entry.target;
+        if (entry.isIntersecting) {
+          if (wrapper.dataset.rendered || wrapper.dataset.rendering) continue;
+          wrapper.dataset.rendering = 'true';
+          renderPage(wrapper, generation).catch((error) => {
+            if (generation !== state.rendering) return;
+            wrapper.innerHTML = `<div class="pdf-page-error">Seite ${wrapper.dataset.page} konnte nicht gerendert werden.<br>${escapeHtml(error.message || String(error))}</div><span>${wrapper.dataset.page}</span>`;
+            wrapper.dataset.rendered = 'error';
+          }).finally(() => { delete wrapper.dataset.rendering; });
+        } else if (wrapper.dataset.rendered === 'true') {
+          const canvas = wrapper.querySelector('canvas');
+          if (canvas) {
+            canvas.width = 0;
+            canvas.height = 0;
+            canvas.remove();
+          }
+          delete wrapper.dataset.rendered;
+        }
+      }
+    }, { root: stage, rootMargin: '100% 0px' });
+    container.querySelectorAll('.pdf-page').forEach((wrapper) => state.pageObserver.observe(wrapper));
     updateControls();
     document.querySelectorAll('.pdf-thumb.active').forEach((item) => item.classList.remove('active'));
     q(`[data-pdf-thumb="${state.page}"]`)?.classList.add('active');
     restoreView(stage, ratios, center, top, bottom);
   }
 
+  async function renderPage(wrapper, generation) {
+    if (!state.document || generation !== state.rendering) return;
+    const page = await state.document.getPage(Number(wrapper.dataset.page));
+    if (generation !== state.rendering) return;
+    const ratio = window.devicePixelRatio || 1;
+    const viewport = page.getViewport({ scale: state.scale * ratio });
+    const displayWidth = viewport.width / ratio;
+    const displayHeight = viewport.height / ratio;
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-label', `Seite ${wrapper.dataset.page}`);
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    canvas.style.width = `${displayWidth}px`;
+    canvas.style.height = `${displayHeight}px`;
+    wrapper.style.width = `${displayWidth}px`;
+    wrapper.style.height = `${displayHeight}px`;
+    wrapper.prepend(canvas);
+    await page.render({ canvasContext: canvas.getContext('2d', { alpha: false }), viewport }).promise;
+    if (generation === state.rendering) wrapper.dataset.rendered = 'true';
+  }
+
+  function scrollToPage(page, position = 'top') {
+    const stage = q('#pdfStage');
+    const wrapper = q(`[data-page="${page}"]`);
+    if (!stage || !wrapper) return;
+    const stageRect = stage.getBoundingClientRect();
+    const pageRect = wrapper.getBoundingClientRect();
+    const style = getComputedStyle(stage);
+    const paddingTop = parseFloat(style.paddingTop) || 0;
+    const paddingBottom = parseFloat(style.paddingBottom) || 0;
+    const target = position === 'bottom'
+      ? stage.scrollTop + pageRect.bottom - stageRect.bottom + paddingBottom
+      : stage.scrollTop + pageRect.top - stageRect.top - paddingTop;
+    stage.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
+  }
+
+  function scheduleCurrentPageUpdate() {
+    if (!state.document || state.pageUpdateFrame) return;
+    state.pageUpdateFrame = requestAnimationFrame(() => {
+      state.pageUpdateFrame = 0;
+      if (!state.document) return;
+      const stage = q('#pdfStage');
+      const stageRect = stage.getBoundingClientRect();
+      const marker = stageRect.top + stage.clientHeight * 0.35;
+      let closest = null;
+      let closestDistance = Infinity;
+      for (const wrapper of q('#pdfPages').querySelectorAll('.pdf-page')) {
+        const rect = wrapper.getBoundingClientRect();
+        if (rect.bottom <= stageRect.top || rect.top >= stageRect.bottom) continue;
+        const distance = marker < rect.top ? rect.top - marker : marker > rect.bottom ? marker - rect.bottom : 0;
+        if (distance < closestDistance) {
+          closest = wrapper;
+          closestDistance = distance;
+        }
+      }
+      const page = Number(closest?.dataset.page);
+      if (page && page !== state.page) {
+        state.page = page;
+        updateControls();
+        document.querySelectorAll('.pdf-thumb.active').forEach((item) => item.classList.remove('active'));
+        q(`[data-pdf-thumb="${state.page}"]`)?.classList.add('active');
+      }
+    });
+  }
+
   async function changePage(page, { position = 'top' } = {}) {
     if (!state.document) return;
     state.page = clamp(Math.round(page || 1), 1, state.document.numPages);
-    const edge = { top: position === 'top', bottom: position === 'bottom' };
-    if (state.fit === 'custom') await renderPages({ center: true, ...edge });
-    else {
-      state.scale = clamp(await calculateFitScale(state.fit), MIN_SCALE, MAX_SCALE);
-      await renderPages({ center: true, ...edge });
-    }
+    updateControls();
+    scrollToPage(state.page, position);
   }
 
   function isAtPageTop(stage) {
