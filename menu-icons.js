@@ -8,14 +8,48 @@
 
   const style = document.createElement('style');
   style.textContent = `
-    .top .menu-icon{position:relative;width:46px;height:46px;padding:10px;display:grid;place-items:center;flex:0 0 auto}
+    .top .menu-icon{position:relative;width:46px;height:46px;padding:10px;display:grid;place-items:center;flex:0 0 auto;background:#ffffff18;color:#fff;border:1px solid #ffffff3b}
     .top .menu-icon svg{width:24px;height:24px}
     .top .menu-icon::after{content:attr(data-label);position:absolute;top:calc(100% + 8px);left:50%;transform:translate(-50%,-4px);padding:7px 10px;border-radius:8px;background:#062d40;color:#fff;font-size:14px;font-weight:700;line-height:1.2;white-space:nowrap;box-shadow:0 4px 12px #0004;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s,transform .15s,visibility .15s;z-index:20}
     .top .menu-icon:hover::after,.top .menu-icon:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
+    .top .menu-icon[aria-current="page"]{background:#24bfd0;color:#062d40;border-color:#24bfd0}
     .top .menu-icon:focus-visible{outline:3px solid #24bfd0;outline-offset:2px}
     .access-stack#login-section{scroll-margin-top:120px}
   `;
   document.head.append(style);
+
+  function updateActiveMenu() {
+    const isVisible = (id) => {
+      const section = document.getElementById(id);
+      return section && !section.classList.contains('hidden');
+    };
+    const activeId = isVisible('helpModal')
+      ? 'helpBtn'
+      : isVisible('learningMaterials')
+        ? 'learningMaterialsBtn'
+        : isVisible('learning')
+          ? 'learnBtn'
+          : 'atlasBtn';
+    document.querySelectorAll('.top .menu-icon').forEach((button) => {
+      if (button.id === activeId) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
+  }
+
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest('.top .menu-icon, #materialsClose, #exit, #home, #helpClose') || event.target.id === 'helpModal') {
+      setTimeout(updateActiveMenu, 0);
+    }
+  }, true);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') setTimeout(updateActiveMenu, 0);
+  }, true);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', updateActiveMenu, { once: true });
+  } else {
+    updateActiveMenu();
+  }
 
   [
     ['#atlasBtn', 'Atlas', icons.atlas],
