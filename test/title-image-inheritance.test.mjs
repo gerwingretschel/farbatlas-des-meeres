@@ -9,10 +9,11 @@ const titleEnd = index.indexOf('function chooseTitleImage(', titleStart);
 const taxaStart = index.indexOf('function taxa(', titleEnd);
 const taxaEnd = index.indexOf('function hasKnowledgeText(', taxaStart);
 
-function createRenderer(titleImages, path = []) {
+function createRenderer(titleImages, path = [], groups = {}) {
   const sandbox = {
     titleImages,
     path,
+    GROUPS: groups,
     esc: (value) => String(value ?? ''),
     title: (value) => String(value ?? ''),
   };
@@ -47,11 +48,12 @@ test('taxon preview cards inherit the nearest available ancestor image in graysc
 });
 
 test('taxon cards fall back to the next ancestor with an image, or keep the diamond', () => {
-  const inherited = createRenderer({ 'group:Fische': 'group-preview.jpg' }, ['Fische', 'Serranidae', 'Epinephelus'])([record], 'species', 'Arten');
-  const empty = createRenderer({}, ['Fische', 'Serranidae', 'Epinephelus'])([record], 'species', 'Arten');
+  const inherited = createRenderer({ 'group:Fische': 'group-preview.jpg' }, ['Fische', 'Serranidae', 'Epinephelus'], { Fische: ['🐠'] })([record], 'species', 'Arten');
+  const empty = createRenderer({}, ['Fische', 'Serranidae', 'Epinephelus'], { Fische: ['🐠'] })([record], 'species', 'Arten');
 
   assert.match(inherited, /src="group-preview\.jpg" alt="Titelbild" style="filter:grayscale\(1\)"/);
-  assert.match(empty, /◆/);
+  assert.match(empty, /🐠/);
+  assert.match(empty, /filter:grayscale\(1\)/);
   assert.doesNotMatch(empty, /<img class="title-cover"/);
 });
 
@@ -85,11 +87,18 @@ test('group images inherit into family cards for every configured organism group
 test('new groups and later group-image uploads are resolved dynamically', () => {
   const group = 'Zukünftige Seescheiden';
   const images = {};
-  const renderTaxa = createRenderer(images, [group]);
+  const groups = { [group]: ['🪼'] };
+  const renderTaxa = createRenderer(images, [group], groups);
   const futureRecord = { ...record, group, family: 'Neue Familie' };
   const withoutImage = renderTaxa([futureRecord], 'family', 'Familien');
 
-  assert.match(withoutImage, /◆/);
+  assert.match(withoutImage, /🪼/);
+  assert.match(withoutImage, /filter:grayscale\(1\)/);
+
+  groups[group][0] = '🐟';
+  const changedSymbol = renderTaxa([futureRecord], 'family', 'Familien');
+  assert.match(changedSymbol, /🐟/);
+  assert.doesNotMatch(changedSymbol, /🪼/);
 
   images[`group:${group}`] = 'first-upload.jpg';
   const firstUpload = renderTaxa([futureRecord], 'family', 'Familien');
