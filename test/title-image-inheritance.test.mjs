@@ -81,3 +81,22 @@ test('group images inherit into family cards for every configured organism group
     assert.ok(markup.includes('filter:grayscale(1)'), group);
   }
 });
+
+test('new groups and later group-image uploads are resolved dynamically', () => {
+  const group = 'Zukünftige Seescheiden';
+  const images = {};
+  const renderTaxa = createRenderer(images, [group]);
+  const futureRecord = { ...record, group, family: 'Neue Familie' };
+  const withoutImage = renderTaxa([futureRecord], 'family', 'Familien');
+
+  assert.match(withoutImage, /◆/);
+
+  images[`group:${group}`] = 'first-upload.jpg';
+  const firstUpload = renderTaxa([futureRecord], 'family', 'Familien');
+  assert.match(firstUpload, /src="first-upload\.jpg" alt="Titelbild" style="filter:grayscale\(1\)"/);
+
+  images[`group:${group}`] = 'replacement-upload.jpg';
+  const replacement = renderTaxa([futureRecord], 'family', 'Familien');
+  assert.match(replacement, /src="replacement-upload\.jpg" alt="Titelbild" style="filter:grayscale\(1\)"/);
+  assert.doesNotMatch(replacement, /src="first-upload\.jpg"/);
+});
