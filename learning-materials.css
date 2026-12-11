@@ -8,6 +8,12 @@
 .pdf-toolbar{overflow-x:auto;scrollbar-width:thin}
 .pdf-tool.active,.pdf-tool[aria-pressed="true"]{background:#24bfd0;color:#042b3b;box-shadow:inset 0 0 0 2px #baf7ff}
 .pdf-stage{touch-action:none;box-sizing:border-box;scrollbar-gutter:stable both-edges}
+.material-download{min-width:0;flex:1}
+.material-download>.material-main{width:100%}
+.material-download-progress{display:flex;align-items:center;gap:10px;padding:0 13px 11px 55px}
+.material-download-progress-track{height:8px;min-width:0;flex:1;overflow:hidden;border-radius:999px;background:#cadfe2}
+.material-download-progress-bar{height:100%;width:0;background:linear-gradient(90deg,#24bfd0,#16885a);transition:width .15s}
+.material-download-progress-text{color:#456871;font-size:.82rem;white-space:nowrap}
 .pdf-body>.pdf-stage{width:100%;max-width:none!important;margin:0}
 
 /* When the thumbnail drawer is hidden, the stage must span both explicit grid tracks. */
@@ -19,3 +25,6 @@
 .pdf-page canvas{display:block;max-width:none!important;max-height:none!important}
 @media(max-width:760px){.pdf-toolbar{align-content:flex-start}.pdf-tool{white-space:nowrap}.pdf-pages{min-width:100%;min-height:100%}}
 @media(max-width:480px){.pdf-toolbar{max-height:190px}.pdf-zoom{min-width:110px}.pdf-tool{font-size:11px;padding:0 8px}}
+.pdf-icon,.pdf-tool{width:28px;min-width:28px;height:28px;padding:0;display:grid;place-items:center}
+.pdf-icon{font-size:18px}
+.pdf-tool svg{display:block;width:18px;height:18px}

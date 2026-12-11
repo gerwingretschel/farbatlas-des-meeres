@@ -295,7 +295,7 @@
     q('#materialsBreadcrumbs').innerHTML = `<button data-material-folder="">Lernmaterialien</button>${breadcrumbNodes().map((folder) => ` › <button data-material-folder="${folder.id}">${escapeHtml(folder.title)}</button>`).join('')}`;
     q('#materialsContent').innerHTML = items.length ? items.map((node) => node.type === 'folder' ? `
       <article class="material-row folder"><button class="material-main" data-material-folder="${node.id}"><span class="material-icon">📁</span><span><strong>${escapeHtml(node.title)}</strong><small>Ordner</small></span></button>${managementButtons(node)}</article>` : `
-      <article class="material-row pdf"><button class="material-main" data-material-open="${node.id}"><span class="material-icon">📄</span><span><strong>${escapeHtml(node.title)}</strong><small>${escapeHtml(node.fileName)} · ${formatBytes(node.bytes)}${node.pageCount ? ` · ${node.pageCount} Seiten` : ''} · <span data-material-offline="${node.id}">Online verfügbar</span></small></span></button>${managementButtons(node)}</article>`).join('') : '<div class="materials-empty">Dieser Ordner ist leer.</div>';
+      <article class="material-row pdf"><div class="material-download"><button class="material-main" data-material-open="${node.id}"><span class="material-icon">📄</span><span><strong>${escapeHtml(node.title)}</strong><small>${escapeHtml(node.fileName)} · ${formatBytes(node.bytes)}${node.pageCount ? ` · ${node.pageCount} Seiten` : ''} · <span data-material-offline="${node.id}">Online verfügbar</span></small></span></button><div class="material-download-progress hidden" data-material-progress="${node.id}" role="progressbar" aria-label="PDF wird geladen" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="material-download-progress-track"><div class="material-download-progress-bar"></div></div><span class="material-download-progress-text">0 %</span></div></div>${managementButtons(node)}</article>`).join('') : '<div class="materials-empty">Dieser Ordner ist leer.</div>';
     q('#materialsManagement').classList.toggle('hidden', !canManage());
     document.querySelectorAll('[data-material-folder]').forEach((button) => button.onclick = () => {
       currentFolderId = button.dataset.materialFolder || null;
@@ -367,9 +367,18 @@
     return { blob, offline: false };
   }
 
+  function updateMaterialDownloadProgress(element, downloaded, total) {
+    const percent = total > 0 ? Math.min(100, Math.round(downloaded / total * 100)) : 0;
+    element.classList.remove('hidden');
+    element.setAttribute('aria-valuenow', String(percent));
+    element.querySelector('.material-download-progress-bar').style.width = `${percent}%`;
+    element.querySelector('.material-download-progress-text').textContent = `${percent} % · ${formatBytes(downloaded)} von ${formatBytes(total)}`;
+  }
+
   async function openPdf(id) {
     const node = manifest?.nodes.find((entry) => entry.id === id && entry.type === 'pdf');
     if (!node || loading) return;
+    const progressElement = [...document.querySelectorAll('[data-material-progress]')].find((element) => element.dataset.materialProgress === id);
     loading = true;
     try {
       const cached = await dbGet(PDF_STORE, pdfCacheKey(node)).catch(() => null);
@@ -377,13 +386,22 @@
         if (!confirm(`PDF laden?\n\n„${node.title}“ ist ${formatBytes(node.bytes)} groß.\nIm Datensparmodus wird die Datei erst nach deiner Bestätigung geladen.`)) return;
       }
       status(`„${node.title}“ wird geladen … 0 %`);
-      const result = await obtainPdf(node, { progress: (done, total) => status(`„${node.title}“ wird geladen … ${Math.round(done / total * 100)} % · ${formatBytes(done)} von ${formatBytes(total)}`) });
+      if (!cached?.blob && progressElement) updateMaterialDownloadProgress(progressElement, 0, node.bytes);
+      const result = await obtainPdf(node, {
+        progress: (done, total) => {
+          if (progressElement) updateMaterialDownloadProgress(progressElement, done, total);
+          status(`„${node.title}“ wird geladen … ${Math.round(done / total * 100)} % · ${formatBytes(done)} von ${formatBytes(total)}`);
+        },
+      });
       status(`„${node.title}“ ist geöffnet.`, 'success');
       await window.FarbatlasPdfViewer.open(result.blob, { ...node, offline: result.offline || Boolean(cached?.blob) });
       renderLibrary();
     } catch (error) {
       status(error.message, 'error');
-    } finally { loading = false; }
+    } finally {
+      progressElement?.classList.add('hidden');
+      loading = false;
+    }
   }
 
   async function createFolder() {

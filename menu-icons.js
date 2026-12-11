@@ -1,6 +1,6 @@
 (() => {
   const icons = {
-    atlas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5c3.1-1.2 6.1-.8 9 1.2v13c-2.9-2-5.9-2.4-9-1.2z"/><path d="M21 5.5c-3.1-1.2-6.1-.8-9 1.2v13c2.9-2 5.9-2.4 9-1.2z"/><path d="M6 9h3M6 12h3m6-3h3m-3 3h3"/></svg>',
+    atlas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M5 12c2.4-3.8 6.7-4.1 10-1.4l3-2.1v7l-3-2.1c-3.3 2.7-7.6 2.4-10-1.4Z"/><circle cx="8.5" cy="11.5" r=".55" fill="currentColor" stroke="none"/></svg>',
     learn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9Z"/><path d="M6 11v5c3.7 3 8.3 3 12 0v-5M22 9v6"/></svg>',
     help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.7 1.2c-.8 1.1-2.3 1.2-2.3 3M12 17h.01"/></svg>',
     login: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.5 3-5.2 6.5-5.2s5.8 1.7 6.5 5.2M16 8h6m-2 0v3m-3-3v2"/></svg>'

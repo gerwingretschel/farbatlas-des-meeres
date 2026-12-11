@@ -21,6 +21,15 @@
     dragStart: null,
     thumbObserver: null,
   };
+  const toolbarIcons = {
+    fitWidth: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="6" width="14" height="12" rx="1"/><path d="M2 12h5m-5 0 3-3m-3 3 3 3m17-3h-5m5 0-3-3m3 3-3 3"/></svg>',
+    fitPage: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 12h6m-6 3h6"/></svg>',
+    fitFill: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m0-5 6 6m7-6h5v5m0-5-6 6M8 21H3v-5m0 5 6-6m7 6h5v-5m0 5-6-6"/></svg>',
+    singlePage: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/></svg>',
+    spread: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-2-1.3-4.5-1.6-8-1v14c3.5-.6 6-.3 8 1m0-14c2-1.3 4.5-1.6 8-1v14c-3.5-.6-6-.3-8 1m0-14v14"/></svg>',
+    fullscreen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m0-5 6 6m7-6h5v5m0-5-6 6M8 21H3v-5m0 5 6-6m7 6h5v-5m0 5-6-6"/></svg>',
+    fullscreenExit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v6H3m0 0 6-6m6 0v6h6m0 0-6-6M9 21v-6H3m0 0 6 6m6 0v-6h6m0 0-6 6"/></svg>',
+  };
   const q = (selector) => document.querySelector(selector);
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -49,11 +58,11 @@
           <button id="pdfZoomOut" class="pdf-icon" title="Verkleinern" aria-label="Verkleinern">−</button>
           <input id="pdfZoom" class="pdf-zoom" type="range" min="15" max="600" step="1" value="100" aria-label="Zoomstufe">
           <button id="pdfZoomIn" class="pdf-icon" title="Vergrößern" aria-label="Vergrößern">+</button>
-          <button id="pdfFitWidth" class="pdf-tool" title="Auf die verfügbare Breite einpassen">↔ Breite</button>
-          <button id="pdfFitPage" class="pdf-tool" title="Die ganze Seite sichtbar einpassen">▣ Ganze Seite</button>
-          <button id="pdfFitFill" class="pdf-tool" title="Fenster vollständig füllen; Randbereiche sind durch Scrollen erreichbar">⤢ Fenster füllen</button>
-          <button id="pdfSpread" class="pdf-tool" title="Zwischen Einzel- und Doppelseitenansicht wechseln">Ansicht: Einzelseite</button>
-          <button id="pdfFullscreen" class="pdf-tool" title="Browser-Vollbild ein- oder ausschalten">⛶ Vollbild</button>
+          <button id="pdfFitWidth" class="pdf-tool" title="Auf die verfügbare Breite einpassen" aria-label="Breite einpassen">${toolbarIcons.fitWidth}</button>
+          <button id="pdfFitPage" class="pdf-tool" title="Die ganze Seite sichtbar einpassen" aria-label="Ganze Seite">${toolbarIcons.fitPage}</button>
+          <button id="pdfFitFill" class="pdf-tool" title="Fenster vollständig füllen; Randbereiche sind durch Scrollen erreichbar" aria-label="Fenster füllen">${toolbarIcons.fitFill}</button>
+          <button id="pdfSpread" class="pdf-tool" title="Zwischen Einzel- und Doppelseitenansicht wechseln" aria-label="Doppelseitenansicht ein- oder ausschalten">${toolbarIcons.singlePage}</button>
+          <button id="pdfFullscreen" class="pdf-tool" title="Browser-Vollbild ein- oder ausschalten" aria-label="Vollbild">${toolbarIcons.fullscreen}</button>
         </header>
         <div class="pdf-body">
           <aside id="pdfThumbDrawer" class="pdf-thumbs hidden" aria-label="Seitenminiaturen"><div id="pdfThumbList"></div></aside>
@@ -128,8 +137,11 @@
     q('#pdfNext').disabled = state.page >= state.document.numPages;
     q('#pdfZoom').value = String(Math.round(state.scale * 100));
     q('#pdfStatus').textContent = `${Math.round(state.scale * 100)} % · ${fitLabel()}${state.meta?.offline ? ' · offline' : ''}`;
-    q('#pdfSpread').textContent = state.spread ? 'Ansicht: Doppelseite' : 'Ansicht: Einzelseite';
-    q('#pdfSpread').setAttribute('aria-pressed', String(state.spread));
+    const spreadButton = q('#pdfSpread');
+    spreadButton.innerHTML = state.spread ? toolbarIcons.spread : toolbarIcons.singlePage;
+    spreadButton.title = state.spread ? 'Einzelseitenansicht einschalten' : 'Doppelseitenansicht einschalten';
+    spreadButton.setAttribute('aria-label', spreadButton.title);
+    spreadButton.setAttribute('aria-pressed', String(state.spread));
     for (const [id, mode] of [['#pdfFitWidth', 'width'], ['#pdfFitPage', 'page'], ['#pdfFitFill', 'fill']]) {
       const button = q(id);
       const active = state.fit === mode;
@@ -137,8 +149,11 @@
       button.setAttribute('aria-pressed', String(active));
     }
     const fullscreen = Boolean(document.fullscreenElement || q('#farbatlasPdfViewer')?.classList.contains('pdf-browser-fullscreen'));
-    q('#pdfFullscreen').textContent = fullscreen ? '⛶ Vollbild beenden' : '⛶ Vollbild';
-    q('#pdfFullscreen').setAttribute('aria-pressed', String(fullscreen));
+    const fullscreenButton = q('#pdfFullscreen');
+    fullscreenButton.innerHTML = fullscreen ? toolbarIcons.fullscreenExit : toolbarIcons.fullscreen;
+    fullscreenButton.title = fullscreen ? 'Vollbild beenden' : 'Vollbild starten';
+    fullscreenButton.setAttribute('aria-label', fullscreenButton.title);
+    fullscreenButton.setAttribute('aria-pressed', String(fullscreen));
   }
 
   async function open(blob, meta = {}) {

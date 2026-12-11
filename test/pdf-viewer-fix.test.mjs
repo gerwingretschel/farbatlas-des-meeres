@@ -23,13 +23,23 @@ test('fit controls calculate and apply distinct width, whole-page and fill-windo
   assert.match(viewer, /state\.scale = clamp\(await calculateFitScale\(mode\), MIN_SCALE, MAX_SCALE\)/);
 });
 
-test('controls have clear German labels and active-state feedback', () => {
-  for (const label of ['↔ Breite', '▣ Ganze Seite', '⤢ Fenster füllen', 'Ansicht: Einzelseite', '⛶ Vollbild']) {
-    assert.match(viewer, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+test('compact icon controls keep accessible German labels and active-state feedback', () => {
+  for (const [id, label] of [
+    ['pdfFitWidth', 'Breite einpassen'],
+    ['pdfFitPage', 'Ganze Seite'],
+    ['pdfFitFill', 'Fenster füllen'],
+    ['pdfSpread', 'Doppelseitenansicht ein- oder ausschalten'],
+    ['pdfFullscreen', 'Vollbild'],
+  ]) {
+    assert.match(viewer, new RegExp(`id="${id}"[^>]*aria-label="${label.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}"[^>]*>\\$\\{toolbarIcons\\.`));
   }
+  assert.match(viewer, /spreadButton\.innerHTML = state\.spread \? toolbarIcons\.spread : toolbarIcons\.singlePage/);
+  assert.match(viewer, /fullscreenButton\.innerHTML = fullscreen \? toolbarIcons\.fullscreenExit : toolbarIcons\.fullscreen/);
   assert.match(viewer, /classList\.toggle\('active', active\)/);
   assert.match(viewer, /setAttribute\('aria-pressed'/);
   assert.match(css, /\.pdf-tool\.active/);
+  assert.match(css, /\.pdf-icon,\.pdf-tool\{width:28px;min-width:28px;height:28px/);
+  assert.match(css, /\.pdf-tool svg\{display:block;width:18px;height:18px/);
 });
 
 test('free zoom reaches 600 percent and keeps oversized pages pannable', () => {

@@ -6,6 +6,7 @@ import vm from 'node:vm';
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const server = read('netlify/functions/farbatlas.mjs');
 const client = read('learning-materials-client.js');
+const styles = read('learning-materials.css');
 const viewer = read('learning-materials-viewer.js');
 const serviceWorker = read('farbatlas-sw.js');
 const inject = read('inject-v10.mjs');
@@ -113,6 +114,14 @@ test('learning materials has an accessible icon-only header button', () => {
   assert.match(button, /data-label="Lernmaterialien" aria-label="Lernmaterialien"/);
   assert.match(button, /<svg\b/);
   assert.doesNotMatch(button, />\s*Lernmaterialien\s*<\/button>/);
+});
+
+test('PDF download progress appears directly below its material link', () => {
+  assert.match(client, /<div class="material-download"><button class="material-main" data-material-open="\$\{node\.id\}"[\s\S]*?<\/button><div class="material-download-progress hidden" data-material-progress="\$\{node\.id\}"/);
+  assert.match(client, /function updateMaterialDownloadProgress\(element, downloaded, total\)/);
+  assert.match(client, /progress: \(done, total\) => \{\s*if \(progressElement\) updateMaterialDownloadProgress\(progressElement, done, total\)/);
+  assert.match(styles, /\.material-download-progress\{display:flex/);
+  assert.match(styles, /\.material-download-progress-bar\{height:100%;width:0/);
 });
 
 test('viewer provides zoom, touch pinch, fullscreen, spreads and thumbnails', () => {
