@@ -10,6 +10,7 @@ const scripts = [
   '<script src="/image-compression-client.js"></script>',
   '<script src="/learning-materials-viewer.js"></script>',
   '<script src="/learning-materials-client.js"></script>',
+  '<script src="/dataset-transfer-client.js"></script>',
 ];
 for (const script of scripts) {
   if (!html.includes(script)) html = html.replace('</body>', script + '</body>');

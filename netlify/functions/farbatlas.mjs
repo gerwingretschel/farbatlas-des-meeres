@@ -36,6 +36,7 @@ import {
   MATERIAL_RULES,
   assertExpectedVersion,
   assertFolder,
+  assertValidTree,
   cleanMaterialTitle,
   cleanPdfFileName,
   cleanSha256,
@@ -68,6 +69,7 @@ const STORES = Object.freeze({
   MATERIAL_FILES: "farbatlas-material-files-v1",
   MATERIAL_UPLOADS: "farbatlas-material-uploads-v1",
   MATERIAL_AUDIT: "farbatlas-material-audit-v1",
+  TRANSFER_STAGING: "farbatlas-transfer-staging-v1",
 });
 const STORE_BINDINGS = Object.freeze({
   datasets: STORES.DATASETS,
@@ -80,6 +82,7 @@ const STORE_BINDINGS = Object.freeze({
   materialFiles: STORES.MATERIAL_FILES,
   materialUploads: STORES.MATERIAL_UPLOADS,
   materialAudit: STORES.MATERIAL_AUDIT,
+  transferStaging: STORES.TRANSFER_STAGING,
 });
 const SESSION_MS = 8 * 60 * 60 * 1000;
 
@@ -344,6 +347,245 @@ async function listAllBlobs(store, prefix, maximum = 500) {
     cursor = page.nextCursor;
   } while (cursor && blobs.length < maximum);
   return blobs.slice(0, maximum);
+}
+
+async function datasetTransferHistory(stores, name) {
+  const wanted = datasetKey(name);
+  const files = [];
+  const addHistoryJson = async (store, key, historyType, sourceRunId = "") => {
+    const value = await store.get(key, { type: "json", consistency: "strong" });
+    if (!value) return;
+    const bytes = Buffer.from(JSON.stringify(value));
+    if (bytes.length > 50 * 1024 * 1024) {
+      throw new ValidationError("Ein Änderungs- oder Sicherungsprotokoll überschreitet die unterstützte Paketgröße.", 413);
+    }
+    files.push({
+      kind: "history-json",
+      historyType,
+      sourceKey: key,
+      ...(sourceRunId ? { sourceRunId } : {}),
+      bytes: bytes.length,
+      sha256: sha256(bytes),
+    });
+  };
+
+  const runs = await listAllBlobs(stores.imageBackups, "run-", 100000);
+  for (const blob of runs) {
+    const run = await stores.imageBackups.get(blob.key, { type: "json", consistency: "strong" });
+    if (!run || run.datasetKey !== wanted) continue;
+    const runId = validateCompressionRunId(run.runId);
+    await addHistoryJson(stores.imageBackups, blob.key, "compression-run", runId);
+    for (const item of Object.values(run.items || {})) {
+      if (!item?.backupKey) continue;
+      const backup = await stores.imageBackups.get(item.backupKey, { type: "arrayBuffer", consistency: "strong" });
+      if (!backup) throw new ValidationError(`Bild-Rücksicherung für „${item.fileName || item.imageKey}“ fehlt.`, 409);
+      const metadata = (await stores.imageBackups.getMetadata(item.backupKey))?.metadata || {};
+      const bytes = Buffer.from(backup);
+      if (bytes.length > 50 * 1024 * 1024) {
+        throw new ValidationError(`Bild-Rücksicherung für „${item.fileName || item.imageKey}“ überschreitet die unterstützte Paketgröße.`, 413);
+      }
+      files.push({
+        kind: "compression-backup",
+        sourceKey: item.backupKey,
+        sourceRunId: runId,
+        sourceImageKey: validateImageKey(item.imageKey),
+        fileName: String(metadata.fileName || item.fileName || item.imageKey),
+        contentType: String(metadata.contentType || item.originalType || "image/jpeg"),
+        bytes: bytes.length,
+        sha256: sha256(bytes),
+      });
+    }
+  }
+
+  const courseAudit = await listAllBlobs(stores.audit, `audit-${wanted}-`, 100000);
+  for (const blob of courseAudit) await addHistoryJson(stores.audit, blob.key, "course-audit");
+  const materialAudit = await listAllBlobs(stores.materialAudit, `material-audit-${wanted}-`, 100000);
+  for (const blob of materialAudit) await addHistoryJson(stores.materialAudit, blob.key, "material-audit");
+  return files;
+}
+
+function validateTransferId(value) {
+  const transferId = String(value || "");
+  if (!/^transfer-[a-f0-9-]{36}$/i.test(transferId)) throw new ValidationError("Ungültige Transfer-ID.");
+  return transferId;
+}
+
+function validateTransferFileId(value) {
+  const fileId = String(value || "");
+  if (!/^file-\d{6}$/.test(fileId)) throw new ValidationError("Ungültige Paketdatei-ID.");
+  return fileId;
+}
+
+function transferMetaKey(transferId) {
+  return `${validateTransferId(transferId)}-meta`;
+}
+
+function transferChunkKey(transferId, fileId, chunkIndex) {
+  const index = Number(chunkIndex);
+  if (!Number.isInteger(index) || index < 0 || index >= 10000) throw new ValidationError("Ungültiger Paketabschnitt.");
+  return `${validateTransferId(transferId)}-${validateTransferFileId(fileId)}-${index}`;
+}
+
+function transferCommitKey(transferId, fileId, chunkIndex) {
+  return `${transferChunkKey(transferId, fileId, chunkIndex)}-committed`;
+}
+
+function transferVerifiedKey(transferId, fileId) {
+  return `${validateTransferId(transferId)}-${validateTransferFileId(fileId)}-verified`;
+}
+
+function validateDatasetTransferManifest(manifest) {
+  if (!manifest || manifest.format !== "farbatlas-dataset" || Number(manifest.version) !== 1) {
+    throw new ValidationError("Das lokale Paket hat ein unbekanntes Format.");
+  }
+  const name = normalizeName(manifest.datasetName);
+  if (!name || name.length > 160) throw new ValidationError("Datensatzname im lokalen Paket fehlt oder ist ungültig.");
+  const credential = manifest.credential || {};
+  if (!/^[a-f0-9]{32}$/i.test(String(credential.salt || "")) || !/^[a-f0-9]{64}$/i.test(String(credential.passwordHash || ""))) {
+    throw new ValidationError("Passwortdaten im lokalen Paket sind ungültig.");
+  }
+  const payload = manifest.payload;
+  if (!payload || !Array.isArray(payload.images)) throw new ValidationError("Datensatzdaten im lokalen Paket sind unvollständig.");
+  if (payload.images.some((image) => !image || typeof image !== "object" || typeof image.name !== "string")) {
+    throw new ValidationError("Ein Bilddatensatz im lokalen Paket ist ungültig.");
+  }
+  const materials = manifest.materials;
+  if (!materials || !Array.isArray(materials.nodes)) throw new ValidationError("Das Lernmaterialverzeichnis im lokalen Paket ist ungültig.");
+  assertValidTree(materials);
+  const files = manifest.files;
+  if (!Array.isArray(files) || files.length > 10000) throw new ValidationError("Die Dateiliste im lokalen Paket ist ungültig.");
+
+  const fileIds = new Set();
+  const paths = new Set();
+  const byImage = new Map();
+  const byMaterial = new Map();
+  const historyRuns = new Set();
+  const historyBackups = new Set();
+  let totalBytes = 0;
+  for (const file of files) {
+    const id = validateTransferFileId(file?.id);
+    const path = String(file?.path || "");
+    const bytes = Number(file?.bytes);
+    if (fileIds.has(id) || paths.has(path)) throw new ValidationError("Das lokale Paket enthält doppelte Dateien.");
+    if (!Number.isInteger(bytes) || bytes < 1) throw new ValidationError("Eine Dateigröße im lokalen Paket ist ungültig.");
+    if (!/^[a-f0-9]{64}$/i.test(String(file.sha256 || ""))) throw new ValidationError("Eine Dateiprüfsumme im lokalen Paket ist ungültig.");
+    if (file.kind === "image") {
+      const ownerIndex = Number(file.ownerIndex);
+      if (!Number.isInteger(ownerIndex) || ownerIndex < 0 || ownerIndex >= payload.images.length) {
+        throw new ValidationError("Eine Bildzuordnung im lokalen Paket ist ungültig.");
+      }
+      if (!["teaching", "thumbnail"].includes(file.variant) || bytes > 3_800_000) {
+        throw new ValidationError("Eine Bilddatei im lokalen Paket ist ungültig oder zu groß.");
+      }
+      if (path !== `assets/images/${id}.bin`) {
+        throw new ValidationError("Eine Bilddatei besitzt im lokalen Paket einen ungültigen Pfad.");
+      }
+      if (!/^image\/[a-z0-9.+-]{1,32}$/i.test(String(file.contentType || ""))) {
+        throw new ValidationError("Ein Bildformat im lokalen Paket ist ungültig.");
+      }
+      const key = `${ownerIndex}:${file.variant}`;
+      if (byImage.has(key)) throw new ValidationError("Das lokale Paket enthält doppelte Bildvarianten.");
+      byImage.set(key, file);
+    } else if (file.kind === "pdf") {
+      const materialId = String(file.materialId || "");
+      const node = materials.nodes.find((candidate) => candidate.id === materialId && candidate.type === "pdf");
+      if (!node || byMaterial.has(materialId) || bytes !== Number(node.bytes) || String(file.sha256).toLowerCase() !== String(node.sha256).toLowerCase()) {
+        throw new ValidationError("Eine Lernmaterialdatei im lokalen Paket passt nicht zum Verzeichnis.");
+      }
+      if (bytes > MATERIAL_RULES.maximumBytes || !/\.pdf$/i.test(String(file.path))) {
+        throw new ValidationError("Eine PDF-Datei im lokalen Paket ist ungültig oder zu groß.");
+      }
+      if (path !== `assets/materials/${id}.pdf` || String(file.contentType) !== "application/pdf") {
+        throw new ValidationError("Eine Lernmaterialdatei besitzt im lokalen Paket einen ungültigen Pfad oder Dateityp.");
+      }
+      byMaterial.set(materialId, file);
+    } else if (file.kind === "history-json") {
+      if (path !== `history/${id}.json` || bytes > 50 * 1024 * 1024 || String(file.contentType) !== "application/json" || !["course-audit", "material-audit", "compression-run"].includes(file.historyType)) {
+        throw new ValidationError("Eine Verlaufsdatei im lokalen Paket ist ungültig.");
+      }
+      if (file.historyType === "compression-run") {
+        const runId = validateCompressionRunId(file.sourceRunId);
+        if (historyRuns.has(runId)) throw new ValidationError("Das lokale Paket enthält doppelte Bild-Sicherungsstände.");
+        historyRuns.add(runId);
+      }
+    } else if (file.kind === "compression-backup") {
+      const runId = validateCompressionRunId(file.sourceRunId);
+      const imageKey = validateImageKey(file.sourceImageKey);
+      if (path !== `assets/compression-backups/${id}.bin` || bytes > 50 * 1024 * 1024) {
+        throw new ValidationError("Eine Bild-Rücksicherung im lokalen Paket ist ungültig oder zu groß.");
+      }
+      if (!/^image\/[a-z0-9.+-]{1,32}$/i.test(String(file.contentType || ""))) {
+        throw new ValidationError("Ein Bildformat in der Rücksicherung ist ungültig.");
+      }
+      const key = `${runId}:${imageKey}`;
+      if (historyBackups.has(key)) throw new ValidationError("Das lokale Paket enthält doppelte Bild-Rücksicherungen.");
+      historyBackups.add(key);
+    } else {
+      throw new ValidationError("Das lokale Paket enthält einen unbekannten Dateityp.");
+    }
+    fileIds.add(id);
+    paths.add(path);
+    totalBytes += bytes;
+    if (!Number.isSafeInteger(totalBytes)) throw new ValidationError("Das lokale Paket ist zu groß.");
+  }
+
+  for (let index = 0; index < payload.images.length; index += 1) {
+    const image = payload.images[index];
+    if (image?.imageKey && !byImage.has(`${index}:teaching`)) {
+      throw new ValidationError(`Unterrichtsbild „${image.name || index + 1}“ fehlt im lokalen Paket.`);
+    }
+    if (image?.thumbnailKey && !byImage.has(`${index}:teaching`)) {
+      throw new ValidationError(`Das Unterrichtsbild zu „${image.name || index + 1}“ fehlt im lokalen Paket.`);
+    }
+    if (image?.thumbnailKey && !byImage.has(`${index}:thumbnail`)) {
+      throw new ValidationError(`Vorschaubild „${image.name || index + 1}“ fehlt im lokalen Paket.`);
+    }
+  }
+  for (const node of materials.nodes) {
+    if (node.type === "pdf" && !byMaterial.has(node.id)) {
+      throw new ValidationError(`Lernmaterial „${node.fileName || node.title}“ fehlt im lokalen Paket.`);
+    }
+  }
+  for (const file of files.filter((candidate) => candidate.kind === "compression-backup")) {
+    if (!historyRuns.has(String(file.sourceRunId))) {
+      throw new ValidationError("Ein Bild-Sicherungsstand im lokalen Paket fehlt.");
+    }
+  }
+  return {
+    name,
+    credential: {
+      salt: String(credential.salt).toLowerCase(),
+      passwordHash: String(credential.passwordHash).toLowerCase(),
+    },
+    payload,
+    materials,
+    files,
+    byImage,
+    byMaterial,
+    totalBytes,
+  };
+}
+
+async function readStagedFile(store, transferId, file) {
+  const chunks = [];
+  const count = Math.ceil(Number(file.bytes) / MATERIAL_RULES.chunkBytes);
+  const hash = crypto.createHash("sha256");
+  let total = 0;
+  for (let index = 0; index < count; index += 1) {
+    const value = await store.get(transferChunkKey(transferId, file.id, index), { type: "arrayBuffer" });
+    if (!value) throw new ValidationError(`Paketdatei „${file.path}“ ist unvollständig.`, 409);
+    const bytes = Buffer.from(value);
+    const expectedSize = index === count - 1 ? Number(file.bytes) - index * MATERIAL_RULES.chunkBytes : MATERIAL_RULES.chunkBytes;
+    if (bytes.length !== expectedSize) throw new ValidationError(`Paketdatei „${file.path}“ hat eine ungültige Abschnittsgröße.`, 409);
+    if (index === 0 && file.kind === "pdf") validatePdfHeader(bytes);
+    hash.update(bytes);
+    total += bytes.length;
+    chunks.push(bytes);
+  }
+  if (total !== Number(file.bytes) || hash.digest("hex") !== String(file.sha256).toLowerCase()) {
+    throw new ValidationError(`Prüfsumme oder Größe der Paketdatei „${file.path}“ stimmt nicht.`, 409);
+  }
+  return chunks;
 }
 
 
@@ -919,6 +1161,595 @@ export default async (req) => {
 
     requireAdmin(actor);
 
+    if (body.action === "dataset-transfer-export-info") {
+      const sourceName = normalizeName(body.name);
+      const datasetName = normalizeName(body.datasetName);
+      const password = String(body.password || "");
+      if (!sourceName || !datasetName || datasetName.length > 160 || !password.trim() || password.length > 256) {
+        throw new ValidationError("Neuer Datensatzname und Passwort sind erforderlich.");
+      }
+      const entry = await getDatasetEntry(stores.datasets, sourceName);
+      if (!entry) throw new ValidationError("Datensatz nicht gefunden.", 404);
+      const salt = crypto.randomBytes(16).toString("hex");
+      const materialEntry = await getMaterialManifestEntry(stores.materialManifests, sourceName);
+      const historyFiles = await datasetTransferHistory(stores, sourceName);
+      const images = entry.data.payload?.images || [];
+      const imageFileCount = images.reduce((count, image) =>
+        count + (image?.imageKey || /^data:image\//i.test(String(image?.src || "")) && !/^data:image\/svg\+xml/i.test(String(image.src)) ? 1 : 0)
+          + (image?.thumbnailKey ? 1 : 0), 0);
+      const fileCount = imageFileCount + materialEntry.data.nodes.filter((node) => node.type === "pdf").length + historyFiles.length;
+      if (fileCount > 10000) throw new ValidationError("Der Datensatz enthält mehr Dateien als das lokale Paketformat unterstützt.", 413);
+      return reply({
+        format: "farbatlas-dataset",
+        version: 1,
+        datasetName,
+        credential: { salt, passwordHash: passwordHash(password, salt) },
+        payload: entry.data.payload,
+        materials: publicMaterialManifest(materialEntry.data),
+        historyFiles,
+      });
+    }
+
+    if (body.action === "dataset-transfer-export-history-file") {
+      const sourceName = normalizeName(body.name);
+      if (!sourceName) throw new ValidationError("Datensatzname fehlt.");
+      const wanted = datasetKey(sourceName);
+      const chunkIndex = Number(body.chunkIndex);
+      const historyType = String(body.historyType || "");
+      const sourceKey = String(body.sourceKey || "");
+      let bytes;
+      let contentType = "application/json";
+      if (historyType === "course-audit" && sourceKey.startsWith(`audit-${wanted}-`)) {
+        const value = await stores.audit.get(sourceKey, { type: "json", consistency: "strong" });
+        if (!value || datasetKey(value.dataset) !== wanted) throw new ValidationError("Änderungshistorie wurde nicht gefunden.", 404);
+        bytes = Buffer.from(JSON.stringify(value));
+      } else if (historyType === "material-audit" && sourceKey.startsWith(`material-audit-${wanted}-`)) {
+        const value = await stores.materialAudit.get(sourceKey, { type: "json", consistency: "strong" });
+        if (!value || datasetKey(value.dataset) !== wanted) throw new ValidationError("Materialhistorie wurde nicht gefunden.", 404);
+        bytes = Buffer.from(JSON.stringify(value));
+      } else if (historyType === "compression-run") {
+        const runId = validateCompressionRunId(body.sourceRunId);
+        if (sourceKey !== compressionRunKey(runId)) throw new ValidationError("Ungültige Bild-Rücksicherung.");
+        const run = await stores.imageBackups.get(sourceKey, { type: "json", consistency: "strong" });
+        if (!run || run.datasetKey !== wanted) throw new ValidationError("Bild-Rücksicherung wurde nicht gefunden.", 404);
+        bytes = Buffer.from(JSON.stringify(run));
+      } else if (historyType === "compression-backup") {
+        const runId = validateCompressionRunId(body.sourceRunId);
+        const imageKey = validateImageKey(body.sourceImageKey);
+        const run = await stores.imageBackups.get(compressionRunKey(runId), { type: "json", consistency: "strong" });
+        if (!run || run.datasetKey !== wanted || run.items?.[imageKey]?.backupKey !== sourceKey) {
+          throw new ValidationError("Bild-Rücksicherung wurde nicht gefunden.", 404);
+        }
+        const metadata = await stores.imageBackups.getMetadata(sourceKey);
+        if (metadata?.metadata?.dataset !== wanted) throw new ValidationError("Bild-Rücksicherung gehört nicht zu diesem Datensatz.", 403);
+        const value = await stores.imageBackups.get(sourceKey, { type: "arrayBuffer", consistency: "strong" });
+        if (!value) throw new ValidationError("Bild-Rücksicherung wurde nicht gefunden.", 404);
+        bytes = Buffer.from(value);
+        contentType = String(metadata?.metadata?.contentType || "image/jpeg");
+      } else {
+        throw new ValidationError("Ungültige Verlaufsdatei.");
+      }
+      const chunkSize = MATERIAL_RULES.chunkBytes;
+      const chunkCount = Math.ceil(bytes.length / chunkSize);
+      if (!Number.isInteger(chunkIndex) || chunkIndex < 0 || chunkIndex >= chunkCount) {
+        throw new ValidationError("Ungültiger Verlaufsdatei-Abschnitt.");
+      }
+      const chunk = bytes.subarray(chunkIndex * chunkSize, Math.min(bytes.length, (chunkIndex + 1) * chunkSize));
+      return reply({ data: chunk.toString("base64"), type: contentType, bytes: bytes.length, chunkCount });
+    }
+
+    if (body.action === "dataset-transfer-import-start") {
+      const validated = validateDatasetTransferManifest(body.manifest);
+      if (await getDatasetEntry(stores.datasets, validated.name)) {
+        throw new ValidationError("Datensatzname bereits vergeben. Es wurde nichts überschrieben.", 409);
+      }
+      const transferId = `transfer-${crypto.randomUUID()}`;
+      const manifest = {
+        format: "farbatlas-dataset",
+        version: 1,
+        datasetName: validated.name,
+        credential: validated.credential,
+        payload: validated.payload,
+        materials: validated.materials,
+        files: validated.files,
+      };
+      const imageTargets = {};
+      for (let index = 0; index < validated.payload.images.length; index += 1) {
+        if (!validated.byImage.has(`${index}:teaching`)) continue;
+        const imageKey = `image-${crypto.randomUUID()}`;
+        imageTargets[index] = {
+          imageKey,
+          thumbnailKey: validated.byImage.has(`${index}:thumbnail`) ? thumbnailKeyFor(imageKey) : null,
+        };
+      }
+      const materialTargets = Object.fromEntries(validated.materials.nodes.map((node) => [
+        node.id,
+        node.type === "folder" ? `folder-${crypto.randomUUID()}` : `material-${crypto.randomUUID()}`,
+      ]));
+      const historyTargets = {};
+      const historyImageTargets = {};
+      for (let index = 0; index < validated.payload.images.length; index += 1) {
+        const image = validated.payload.images[index];
+        const target = imageTargets[String(index)];
+        if (image?.imageKey && target?.imageKey) historyImageTargets[image.imageKey] = target.imageKey;
+      }
+      for (const file of validated.files) {
+        if (file.kind === "history-json" && file.historyType === "compression-run") {
+          historyTargets[file.sourceRunId] = createCompressionRunId(validated.name);
+        }
+        if (file.kind === "compression-backup" && !historyImageTargets[file.sourceImageKey]) {
+          historyImageTargets[file.sourceImageKey] = `image-${crypto.randomUUID()}`;
+        }
+      }
+      const saved = await stores.transferStaging.setJSON(transferMetaKey(transferId), {
+        transferId,
+        datasetName: validated.name,
+        manifest,
+        imageTargets,
+        materialTargets,
+        historyTargets,
+        historyImageTargets,
+        createdAt: new Date().toISOString(),
+      }, {
+        onlyIfNew: true,
+        metadata: { dataset: datasetKey(validated.name), transferId, kind: "dataset-transfer" },
+      });
+      if (!saved.modified) throw new ValidationError("Lokaler Datensatzimport konnte nicht vorbereitet werden.", 409);
+      return reply({ transferId, chunkSize: MATERIAL_RULES.chunkBytes, fileCount: validated.files.length });
+    }
+
+    if (body.action === "dataset-transfer-import-chunk") {
+      const transferId = validateTransferId(body.transferId);
+      const fileId = validateTransferFileId(body.fileId);
+      const meta = await stores.transferStaging.get(transferMetaKey(transferId), { type: "json", consistency: "strong" });
+      if (!meta) throw new ValidationError("Lokaler Import wurde nicht gefunden.", 404);
+      const manifest = validateDatasetTransferManifest(meta.manifest);
+      const file = manifest.files.find((candidate) => candidate.id === fileId);
+      if (!file) throw new ValidationError("Paketdatei wurde nicht im Import angemeldet.", 404);
+      const index = Number(body.chunkIndex);
+      const count = Math.ceil(Number(file.bytes) / MATERIAL_RULES.chunkBytes);
+      if (!Number.isInteger(index) || index < 0 || index >= count) throw new ValidationError("Ungültiger Paketabschnitt.");
+      const bytes = Buffer.from(String(body.data || ""), "base64");
+      const expectedSize = index === count - 1 ? Number(file.bytes) - index * MATERIAL_RULES.chunkBytes : MATERIAL_RULES.chunkBytes;
+      if (bytes.length !== expectedSize) throw new ValidationError("Paketabschnitt besitzt eine falsche Größe.");
+      const key = transferChunkKey(transferId, fileId, index);
+      const existing = await stores.transferStaging.get(key, { type: "arrayBuffer", consistency: "strong" });
+      if (existing && !Buffer.from(existing).equals(bytes)) {
+        throw new ValidationError("Ein bereits übertragener Paketabschnitt weicht ab.", 409);
+      }
+      if (!existing) {
+        await stores.transferStaging.set(key, bytes, {
+          onlyIfNew: true,
+          metadata: { transferId, fileId, chunkIndex: index, bytes: bytes.length, kind: "dataset-transfer-chunk" },
+        });
+      }
+      return reply({ uploaded: index + 1, chunkCount: count });
+    }
+
+    if (body.action === "dataset-transfer-import-commit-image") {
+      const transferId = validateTransferId(body.transferId);
+      const fileId = validateTransferFileId(body.fileId);
+      const meta = await stores.transferStaging.get(transferMetaKey(transferId), { type: "json", consistency: "strong" });
+      if (!meta) throw new ValidationError("Lokaler Import wurde nicht gefunden.", 404);
+      const validated = validateDatasetTransferManifest(meta.manifest);
+      const file = validated.files.find((candidate) => candidate.id === fileId && candidate.kind === "image");
+      if (!file) throw new ValidationError("Bilddatei wurde nicht im Import angemeldet.", 404);
+      const target = meta.imageTargets?.[String(file.ownerIndex)];
+      if (!target?.imageKey) throw new ValidationError("Bildziel wurde nicht vorbereitet.", 409);
+      const chunks = await readStagedFile(stores.transferStaging, transferId, file);
+      const bytes = Buffer.concat(chunks);
+      const original = validated.payload.images[file.ownerIndex];
+      let key = target.imageKey;
+      let metadata;
+      if (file.variant === "teaching") {
+        metadata = {
+          dataset: datasetKey(validated.name),
+          fileName: String(original.name || file.path),
+          contentType: String(file.contentType),
+          variant: "teaching",
+          bytes: bytes.length,
+          ...(Number(original.teachingWidth) > 0 ? { width: Number(original.teachingWidth) } : {}),
+          ...(Number(original.teachingHeight) > 0 ? { height: Number(original.teachingHeight) } : {}),
+          importedAt: new Date().toISOString(),
+        };
+      } else {
+        const source = await stores.images.get(target.imageKey, { type: "arrayBuffer" });
+        const sourceMetadata = await stores.images.getMetadata(target.imageKey);
+        if (!source || sourceMetadata?.metadata?.dataset !== datasetKey(validated.name)) {
+          throw new ValidationError("Das Unterrichtsbild muss vor dem Vorschaubild übertragen werden.", 409);
+        }
+        key = target.thumbnailKey;
+        metadata = {
+          dataset: datasetKey(validated.name),
+          fileName: String(original.name || file.path),
+          contentType: String(file.contentType),
+          variant: "thumbnail",
+          sourceImageKey: target.imageKey,
+          sourceSha256: imageSha256(Buffer.from(source)),
+          bytes: bytes.length,
+          ...(Number(original.thumbnailWidth) > 0 ? { width: Number(original.thumbnailWidth) } : {}),
+          ...(Number(original.thumbnailHeight) > 0 ? { height: Number(original.thumbnailHeight) } : {}),
+          generatedAt: new Date().toISOString(),
+        };
+      }
+      const existing = await stores.images.get(key, { type: "arrayBuffer", consistency: "strong" });
+      if (existing && !Buffer.from(existing).equals(bytes)) {
+        throw new ValidationError("Ein bereits übernommenes Bild weicht vom lokalen Paket ab.", 409);
+      }
+      if (!existing) {
+        const saved = await stores.images.set(key, bytes, { onlyIfNew: true, metadata });
+        if (saved?.modified === false) throw new ValidationError("Bild konnte nicht übernommen werden.", 409);
+      }
+      await stores.transferStaging.set(transferVerifiedKey(transferId, fileId), "1", {
+        onlyIfNew: true,
+        metadata: { transferId, fileId, kind: "dataset-transfer-verified" },
+      });
+      return reply({ fileId, imageKey: target.imageKey, thumbnailKey: target.thumbnailKey || null });
+    }
+
+    if (body.action === "dataset-transfer-import-commit-material-chunk") {
+      const transferId = validateTransferId(body.transferId);
+      const fileId = validateTransferFileId(body.fileId);
+      const meta = await stores.transferStaging.getWithMetadata(transferMetaKey(transferId), {
+        type: "json",
+        consistency: "strong",
+      });
+      if (!meta) throw new ValidationError("Lokaler Import wurde nicht gefunden.", 404);
+      const validated = validateDatasetTransferManifest(meta.data.manifest);
+      const file = validated.files.find((candidate) => candidate.id === fileId && candidate.kind === "pdf");
+      if (!file) throw new ValidationError("Lernmaterialdatei wurde nicht im Import angemeldet.", 404);
+      const index = Number(body.chunkIndex);
+      const count = Math.ceil(Number(file.bytes) / MATERIAL_RULES.chunkBytes);
+      if (!Number.isInteger(index) || index < 0 || index >= count) throw new ValidationError("Ungültiger PDF-Abschnitt.");
+      const staged = await stores.transferStaging.get(transferChunkKey(transferId, fileId, index), { type: "arrayBuffer" });
+      if (!staged) throw new ValidationError(`Paketabschnitt ${index + 1} fehlt.`, 409);
+      const bytes = Buffer.from(staged);
+      if (index === 0) validatePdfHeader(bytes);
+      const sourceNode = validated.materials.nodes.find((node) => node.id === file.materialId);
+      const materialId = meta.data.materialTargets?.[file.materialId];
+      if (!sourceNode || !materialId) throw new ValidationError("Lernmaterialziel wurde nicht vorbereitet.", 409);
+      const key = materialFileKey(materialId, index);
+      const existing = await stores.materialFiles.get(key, { type: "arrayBuffer", consistency: "strong" });
+      if (existing && !Buffer.from(existing).equals(bytes)) {
+        throw new ValidationError("Ein bereits übernommener PDF-Abschnitt weicht vom lokalen Paket ab.", 409);
+      }
+      if (!existing) {
+        const saved = await stores.materialFiles.set(key, bytes, {
+          onlyIfNew: true,
+          metadata: {
+            dataset: datasetKey(validated.name),
+            materialId,
+            chunkIndex: index,
+            chunkCount: count,
+            bytes: bytes.length,
+            contentType: "application/pdf",
+            sha256: String(file.sha256).toLowerCase(),
+          },
+        });
+        if (saved?.modified === false) throw new ValidationError("PDF-Abschnitt konnte nicht übernommen werden.", 409);
+      }
+      const commitKey = transferCommitKey(transferId, fileId, index);
+      const committed = await stores.transferStaging.get(commitKey, { type: "text", consistency: "strong" });
+      if (!committed) {
+        try {
+          const saved = await stores.transferStaging.set(commitKey, "1", {
+            onlyIfNew: true,
+            metadata: { transferId, fileId, chunkIndex: index, materialKey: key, kind: "dataset-transfer-commit" },
+          });
+          if (saved?.modified === false) throw new ValidationError("PDF-Abschnitt konnte nicht bestätigt werden.", 409);
+        } catch (error) {
+          await stores.materialFiles.delete(key).catch(() => {});
+          throw error;
+        }
+      }
+      return reply({ fileId, uploaded: index + 1, chunkCount: count });
+    }
+
+    if (body.action === "dataset-transfer-import-commit-history-file") {
+      const transferId = validateTransferId(body.transferId);
+      const fileId = validateTransferFileId(body.fileId);
+      const meta = await stores.transferStaging.get(transferMetaKey(transferId), { type: "json", consistency: "strong" });
+      if (!meta) throw new ValidationError("Lokaler Import wurde nicht gefunden.", 404);
+      const validated = validateDatasetTransferManifest(meta.manifest);
+      const file = validated.files.find((candidate) => candidate.id === fileId);
+      if (!file || !["history-json", "compression-backup"].includes(file.kind)) {
+        throw new ValidationError("Verlaufsdatei wurde nicht im Import angemeldet.", 404);
+      }
+      const chunks = await readStagedFile(stores.transferStaging, transferId, file);
+      const bytes = Buffer.concat(chunks);
+      const wanted = datasetKey(validated.name);
+      let targetStore;
+      let targetKey;
+
+      if (file.kind === "compression-backup") {
+        const runId = meta.historyTargets?.[file.sourceRunId];
+        const imageKey = meta.historyImageTargets?.[file.sourceImageKey];
+        if (!runId || !imageKey) throw new ValidationError("Bild-Rücksicherung konnte nicht zugeordnet werden.", 409);
+        targetKey = compressionBackupKey(runId, imageKey);
+        targetStore = stores.imageBackups;
+        const existing = await targetStore.get(targetKey, { type: "arrayBuffer", consistency: "strong" });
+        if (existing && !Buffer.from(existing).equals(bytes)) {
+          throw new ValidationError("Eine bereits übernommene Bild-Rücksicherung weicht vom lokalen Paket ab.", 409);
+        }
+        if (!existing) {
+          const saved = await targetStore.set(targetKey, bytes, {
+            onlyIfNew: true,
+            metadata: {
+              runId,
+              imageKey,
+              dataset: wanted,
+              contentType: String(file.contentType),
+              fileName: String(file.fileName || imageKey),
+              sha256: String(file.sha256).toLowerCase(),
+            },
+          });
+          if (saved?.modified === false) throw new ValidationError("Bild-Rücksicherung konnte nicht übernommen werden.", 409);
+        }
+      } else {
+        let value;
+        try { value = JSON.parse(bytes.toString("utf8")); } catch {
+          throw new ValidationError(`Verlaufsdatei „${file.path}“ enthält kein gültiges JSON.`);
+        }
+        if (!value || typeof value !== "object" || Array.isArray(value)) {
+          throw new ValidationError(`Verlaufsdatei „${file.path}“ hat ein ungültiges Format.`);
+        }
+        if (file.historyType === "course-audit") {
+          value.dataset = validated.name;
+          targetStore = stores.audit;
+          targetKey = `audit-${wanted}-${transferId}-${fileId}`;
+        } else if (file.historyType === "material-audit") {
+          value.dataset = validated.name;
+          targetStore = stores.materialAudit;
+          targetKey = `material-audit-${wanted}-${transferId}-${fileId}`;
+        } else {
+          const sourceRunId = validateCompressionRunId(file.sourceRunId);
+          if (value.runId !== sourceRunId || !value.items || typeof value.items !== "object") {
+            throw new ValidationError("Bild-Sicherungsstand im lokalen Paket ist ungültig.");
+          }
+          const runId = meta.historyTargets?.[sourceRunId];
+          if (!runId) throw new ValidationError("Bild-Sicherungsstand konnte nicht zugeordnet werden.", 409);
+          const remappedItems = {};
+          for (const [rawImageKey, item] of Object.entries(value.items)) {
+            const sourceImageKey = validateImageKey(rawImageKey);
+            if (!item || typeof item !== "object" || Array.isArray(item)) {
+              throw new ValidationError("Ein Bild-Eintrag im Sicherungsstand ist ungültig.");
+            }
+            if (item.imageKey && validateImageKey(item.imageKey) !== sourceImageKey) {
+              throw new ValidationError("Bildschlüssel im Sicherungsstand stimmen nicht überein.");
+            }
+            meta.historyImageTargets ||= {};
+            meta.historyImageTargets[sourceImageKey] ||= `image-${crypto.randomUUID()}`;
+            const imageKey = meta.historyImageTargets[sourceImageKey];
+            const nextItem = { ...item, imageKey };
+            if (item?.backupKey) {
+              const backup = validated.files.find((candidate) =>
+                candidate.kind === "compression-backup"
+                && candidate.sourceRunId === sourceRunId
+                && candidate.sourceImageKey === sourceImageKey);
+              if (!backup) throw new ValidationError("Eine Bild-Rücksicherung zum Sicherungsstand fehlt.");
+              nextItem.backupKey = compressionBackupKey(runId, imageKey);
+            }
+            if (item?.originalMetadata && typeof item.originalMetadata === "object") {
+              nextItem.originalMetadata = { ...item.originalMetadata, dataset: wanted };
+            }
+            remappedItems[imageKey] = nextItem;
+          }
+          await stores.transferStaging.setJSON(transferMetaKey(transferId), meta);
+          for (const backup of validated.files.filter((candidate) =>
+            candidate.kind === "compression-backup" && candidate.sourceRunId === sourceRunId)) {
+            const verified = await stores.transferStaging.get(transferVerifiedKey(transferId, backup.id), { type: "text" });
+            if (!verified) throw new ValidationError("Bild-Rücksicherungen müssen vor dem Sicherungsstand übertragen werden.", 409);
+          }
+          value = {
+            ...value,
+            runId,
+            datasetName: validated.name,
+            datasetKey: wanted,
+            items: remappedItems,
+          };
+          targetStore = stores.imageBackups;
+          targetKey = compressionRunKey(runId);
+        }
+        const existing = await targetStore.get(targetKey, { type: "json", consistency: "strong" });
+        if (existing && JSON.stringify(existing) !== JSON.stringify(value)) {
+          throw new ValidationError("Eine bereits übernommene Verlaufsdatei weicht vom lokalen Paket ab.", 409);
+        }
+        if (!existing) {
+          const saved = await targetStore.setJSON(targetKey, value, { onlyIfNew: true });
+          if (saved?.modified === false) throw new ValidationError("Verlaufsdatei konnte nicht übernommen werden.", 409);
+        }
+      }
+
+      await stores.transferStaging.set(transferVerifiedKey(transferId, fileId), "1", {
+        onlyIfNew: true,
+        metadata: { transferId, fileId, targetStore: file.kind === "compression-backup" || file.historyType === "compression-run" ? "imageBackups" : file.historyType === "course-audit" ? "audit" : "materialAudit", targetKey, kind: "dataset-transfer-verified" },
+      });
+      return reply({ fileId, verified: true });
+    }
+
+    if (body.action === "dataset-transfer-import-verify-file") {
+      const transferId = validateTransferId(body.transferId);
+      const fileId = validateTransferFileId(body.fileId);
+      const meta = await stores.transferStaging.get(transferMetaKey(transferId), { type: "json", consistency: "strong" });
+      if (!meta) throw new ValidationError("Lokaler Import wurde nicht gefunden.", 404);
+      const validated = validateDatasetTransferManifest(meta.manifest);
+      const file = validated.files.find((candidate) => candidate.id === fileId && candidate.kind === "pdf");
+      if (!file) throw new ValidationError("Lernmaterialdatei wurde nicht im Import angemeldet.", 404);
+      const chunks = await readStagedFile(stores.transferStaging, transferId, file);
+      const materialId = meta.materialTargets?.[file.materialId];
+      for (let index = 0; index < chunks.length; index += 1) {
+        const committed = await stores.transferStaging.get(transferCommitKey(transferId, fileId, index), { type: "text" });
+        if (!committed || !materialId) throw new ValidationError(`Lernmaterial „${file.path}“ wurde nicht vollständig übernommen.`, 409);
+      }
+      await stores.transferStaging.set(transferVerifiedKey(transferId, fileId), "1", {
+        onlyIfNew: true,
+        metadata: { transferId, fileId, kind: "dataset-transfer-verified" },
+      });
+      return reply({ fileId, verified: true });
+    }
+
+    if (body.action === "dataset-transfer-import-cleanup-file") {
+      const transferId = validateTransferId(body.transferId);
+      const meta = await stores.transferStaging.get(transferMetaKey(transferId), { type: "json", consistency: "strong" });
+      if (!meta) return reply({ cleaned: true });
+      const validated = validateDatasetTransferManifest(meta.manifest);
+      const fileId = validateTransferFileId(body.fileId);
+      const file = validated.files.find((candidate) => candidate.id === fileId);
+      if (!file) throw new ValidationError("Paketdatei wurde nicht im Import angemeldet.", 404);
+      const dataset = await getDatasetEntry(stores.datasets, validated.name);
+      const preservePublished = dataset?.data?.transferId === transferId;
+      const count = Math.ceil(Number(file.bytes) / MATERIAL_RULES.chunkBytes);
+      if (!preservePublished && body.abort === true) {
+        if (file.kind === "image") {
+          const target = meta.imageTargets?.[String(file.ownerIndex)];
+          const key = file.variant === "thumbnail" ? target?.thumbnailKey : target?.imageKey;
+          if (key) await stores.images.delete(key).catch(() => {});
+        } else if (file.kind === "pdf") {
+          const materialId = meta.materialTargets?.[file.materialId];
+          for (let index = 0; index < count; index += 1) {
+            const commitKey = transferCommitKey(transferId, file.id, index);
+            const committed = await stores.transferStaging.get(commitKey, { type: "text" });
+            if (committed && materialId) await stores.materialFiles.delete(materialFileKey(materialId, index)).catch(() => {});
+          }
+        } else {
+          let targetStore;
+          let targetKey;
+          if (file.kind === "compression-backup") {
+            const runId = meta.historyTargets?.[file.sourceRunId];
+            const imageKey = meta.historyImageTargets?.[file.sourceImageKey];
+            if (runId && imageKey) {
+              targetStore = stores.imageBackups;
+              targetKey = compressionBackupKey(runId, imageKey);
+            }
+          } else if (file.historyType === "compression-run") {
+            const runId = meta.historyTargets?.[file.sourceRunId];
+            if (runId) {
+              targetStore = stores.imageBackups;
+              targetKey = compressionRunKey(runId);
+            }
+          } else if (file.historyType === "course-audit") {
+            targetStore = stores.audit;
+            targetKey = `audit-${datasetKey(validated.name)}-${transferId}-${file.id}`;
+          } else if (file.historyType === "material-audit") {
+            targetStore = stores.materialAudit;
+            targetKey = `material-audit-${datasetKey(validated.name)}-${transferId}-${file.id}`;
+          }
+          if (targetStore && targetKey) await targetStore.delete(targetKey).catch(() => {});
+        }
+      }
+      for (let index = 0; index < count; index += 1) {
+        await stores.transferStaging.delete(transferChunkKey(transferId, file.id, index)).catch(() => {});
+        if (file.kind === "pdf") {
+          await stores.transferStaging.delete(transferCommitKey(transferId, file.id, index)).catch(() => {});
+        }
+      }
+      await stores.transferStaging.delete(transferVerifiedKey(transferId, file.id)).catch(() => {});
+      return reply({ cleaned: true });
+    }
+
+    if (body.action === "dataset-transfer-import-cleanup-finish") {
+      const transferId = validateTransferId(body.transferId);
+      const metaKey = transferMetaKey(transferId);
+      const meta = await stores.transferStaging.get(metaKey, { type: "json", consistency: "strong" });
+      if (!meta) return reply({ cleaned: true });
+      await stores.transferStaging.delete(metaKey);
+      return reply({ cleaned: true });
+    }
+
+    if (body.action === "dataset-transfer-import-finish") {
+      const transferId = validateTransferId(body.transferId);
+      const meta = await stores.transferStaging.get(transferMetaKey(transferId), { type: "json", consistency: "strong" });
+      if (!meta) throw new ValidationError("Lokaler Import wurde nicht gefunden.", 404);
+      const validated = validateDatasetTransferManifest(meta.manifest);
+      const name = validated.name;
+      if (await getDatasetEntry(stores.datasets, name)) {
+        throw new ValidationError("Datensatzname bereits vergeben. Es wurde nichts überschrieben.", 409);
+      }
+      const existingManifest = await stores.materialManifests.getWithMetadata(materialManifestKey(name), {
+        type: "json",
+        consistency: "strong",
+      });
+      if (existingManifest) throw new ValidationError("Für diesen Namen ist bereits ein Materialverzeichnis vorhanden. Es wurde nichts überschrieben.", 409);
+
+      for (const file of validated.files) {
+        const verified = await stores.transferStaging.get(transferVerifiedKey(transferId, file.id), { type: "text" });
+        if (!verified) throw new ValidationError(`Paketdatei „${file.path}“ wurde noch nicht vollständig geprüft.`, 409);
+      }
+
+      let materialManifestCreated = false;
+      try {
+        const remappedImages = [];
+        for (let index = 0; index < validated.payload.images.length; index += 1) {
+          const original = validated.payload.images[index];
+          const teaching = validated.byImage.get(`${index}:teaching`);
+          const thumbnail = validated.byImage.get(`${index}:thumbnail`);
+          const target = meta.imageTargets?.[String(index)];
+          if (!teaching || !target) {
+            remappedImages.push(original);
+            continue;
+          }
+          const nextImage = { ...original, imageKey: target.imageKey, thumbnailKey: target.thumbnailKey };
+          delete nextImage.src;
+          nextImage.teachingBytes = Number(teaching.bytes);
+          if (thumbnail) {
+            nextImage.thumbnailBytes = Number(thumbnail.bytes);
+            nextImage.thumbnailSourceHash = String(teaching.sha256).toLowerCase();
+            nextImage.thumbnailStale = false;
+          } else {
+            nextImage.thumbnailKey = null;
+          }
+          remappedImages.push(nextImage);
+        }
+
+        const sourceNodes = validated.materials.nodes;
+        const remappedNodes = sourceNodes.map((node) => ({
+          ...node,
+          id: meta.materialTargets[node.id],
+          parentId: node.parentId ? meta.materialTargets[node.parentId] : null,
+        }));
+        const remappedManifest = {
+          schema: 1,
+          dataset: name,
+          version: Math.max(1, Number(validated.materials.version) || 0),
+          nodes: remappedNodes,
+          updatedAt: new Date().toISOString(),
+        };
+        assertValidTree(remappedManifest);
+
+        for (const node of sourceNodes) {
+          if (node.type !== "pdf") continue;
+          const file = validated.byMaterial.get(node.id);
+          const targetNode = remappedNodes.find((candidate) => candidate.id === meta.materialTargets[node.id]);
+          targetNode.chunkSize = MATERIAL_RULES.chunkBytes;
+          targetNode.chunkCount = Math.ceil(Number(file.bytes) / MATERIAL_RULES.chunkBytes);
+          targetNode.sha256 = String(file.sha256).toLowerCase();
+        }
+
+        const materialSaved = await stores.materialManifests.setJSON(
+          materialManifestKey(name),
+          remappedManifest,
+          { onlyIfNew: true }
+        );
+        if (materialSaved?.modified === false) throw new ValidationError("Materialverzeichnis ist bereits vorhanden.", 409);
+        materialManifestCreated = true;
+        const payload = { ...validated.payload, images: remappedImages };
+        const datasetSaved = await stores.datasets.setJSON(datasetKey(name), {
+          name,
+          transferId,
+          salt: validated.credential.salt,
+          passwordHash: validated.credential.passwordHash,
+          payload,
+          updatedAt: new Date().toISOString(),
+        }, { onlyIfNew: true });
+        if (datasetSaved?.modified === false) throw new ValidationError("Datensatzname bereits vergeben. Es wurde nichts überschrieben.", 409);
+
+        return reply({ name, message: `Datensatz „${name}“ wurde vollständig importiert.` });
+      } catch (error) {
+        if (materialManifestCreated) await stores.materialManifests.delete(materialManifestKey(name)).catch(() => {});
+        throw error;
+      }
+    }
+
     if (body.action === "thumbnail-status") {
       const name = normalizeName(body.name);
       if (!name) throw new ValidationError("Datensatzname fehlt.");
@@ -1340,6 +2171,7 @@ export default async (req) => {
       const salt = existingEntry?.data.salt || crypto.randomBytes(16).toString("hex");
       const value = {
         name: normalizeName(body.name),
+        ...(existingEntry?.data?.transferId ? { transferId: existingEntry.data.transferId } : {}),
         salt,
         passwordHash: passwordHash(body.password, salt),
         payload: body.payload,

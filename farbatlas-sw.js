@@ -1,5 +1,5 @@
 /* Farbatlas: kleine App-Grundlage für vorbereitete Offline-Bibliotheken */
-const CACHE = 'farbatlas-app-shell-v13-learning-materials';
+const CACHE = 'farbatlas-app-shell-v14-dataset-transfer';
 const SHELL = [
   '/',
   '/index.html',
@@ -9,6 +9,7 @@ const SHELL = [
   '/image-compression-client.js',
   '/learning-materials-viewer.js',
   '/learning-materials-client.js',
+  '/dataset-transfer-client.js',
   '/learning-materials.css',
   '/vendor/pdfjs/pdf.mjs',
   '/vendor/pdfjs/pdf.worker.mjs',
@@ -45,7 +46,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  const isApplicationCode = ['/menu-icons.js', '/v10-client.js', '/course-leader-client.js', '/image-compression-client.js', '/learning-materials-viewer.js', '/learning-materials-client.js', '/learning-materials.css', '/vendor/pdfjs/pdf.mjs', '/vendor/pdfjs/pdf.worker.mjs', '/farbatlas-sw.js'].includes(url.pathname);
+  const isApplicationCode = ['/menu-icons.js', '/v10-client.js', '/course-leader-client.js', '/image-compression-client.js', '/learning-materials-viewer.js', '/learning-materials-client.js', '/dataset-transfer-client.js', '/learning-materials.css', '/vendor/pdfjs/pdf.mjs', '/vendor/pdfjs/pdf.worker.mjs', '/farbatlas-sw.js'].includes(url.pathname);
   if (isApplicationCode) {
     event.respondWith(
       fetch(request, { cache: 'no-store' }).then((response) => {
