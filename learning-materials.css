@@ -28,3 +28,5 @@
 .pdf-icon,.pdf-tool{width:28px;min-width:28px;height:28px;padding:0;display:grid;place-items:center}
 .pdf-icon{font-size:18px}
 .pdf-tool svg{display:block;width:18px;height:18px}
+.pdf-page-field input{width:28px;min-width:28px;height:28px;padding:1px;font-size:12px;text-align:center;-moz-appearance:textfield}
+.pdf-page-field input::-webkit-outer-spin-button,.pdf-page-field input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}

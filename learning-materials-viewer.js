@@ -53,10 +53,10 @@
           <div class="pdf-title"><strong id="pdfTitle">PDF</strong><span id="pdfStatus"></span></div>
           <button id="pdfThumbnails" class="pdf-icon" title="Seitenübersicht ein- oder ausblenden" aria-label="Seitenübersicht">▦</button>
           <button id="pdfPrevious" class="pdf-icon" title="Vorherige Seite" aria-label="Vorherige Seite">‹</button>
-          <label class="pdf-page-field"><input id="pdfPage" type="number" min="1" value="1" aria-label="Seite"><span id="pdfPageCount">/ 1</span></label>
+          <label class="pdf-page-field" title="Aktuelle Seitenzahl; Zahl zum direkten Springen eingeben"><input id="pdfPage" type="number" min="1" value="1" aria-label="Seite" title="Seitennummer eingeben"><span id="pdfPageCount" title="Gesamtzahl der Seiten">/ 1</span></label>
           <button id="pdfNext" class="pdf-icon" title="Nächste Seite" aria-label="Nächste Seite">›</button>
           <button id="pdfZoomOut" class="pdf-icon" title="Verkleinern" aria-label="Verkleinern">−</button>
-          <input id="pdfZoom" class="pdf-zoom" type="range" min="15" max="600" step="1" value="100" aria-label="Zoomstufe">
+          <input id="pdfZoom" class="pdf-zoom" type="range" min="15" max="600" step="1" value="100" aria-label="Zoomstufe" title="Zoomstufe einstellen">
           <button id="pdfZoomIn" class="pdf-icon" title="Vergrößern" aria-label="Vergrößern">+</button>
           <button id="pdfFitWidth" class="pdf-tool" title="Auf die verfügbare Breite einpassen" aria-label="Breite einpassen">${toolbarIcons.fitWidth}</button>
           <button id="pdfFitPage" class="pdf-tool" title="Die ganze Seite sichtbar einpassen" aria-label="Ganze Seite">${toolbarIcons.fitPage}</button>
@@ -169,7 +169,7 @@
     state.page = clamp(Number(meta.page || 1), 1, 100000);
     state.spread = false;
     state.scale = 1;
-    state.fit = 'page';
+    state.fit = 'width';
     state.pointers.clear();
     try {
       const library = await pdfJs();
@@ -177,7 +177,7 @@
       state.document = await library.getDocument({ data: bytes }).promise;
       state.page = clamp(state.page, 1, state.document.numPages);
       buildThumbnails();
-      await applyFit('page', { top: true });
+      await applyFit('width', { top: true });
       q('#pdfStage').focus();
     } catch (error) {
       q('#pdfPages').innerHTML = `<div class="pdf-error"><h2>PDF konnte nicht geöffnet werden</h2><p>${escapeHtml(error.message || String(error))}</p></div>`;

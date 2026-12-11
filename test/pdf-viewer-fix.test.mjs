@@ -6,9 +6,9 @@ const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), '
 const viewer = read('learning-materials-viewer.js');
 const css = read('learning-materials.css');
 
-test('PDF starts centered in whole-page mode', () => {
-  assert.match(viewer, /state\.fit = 'page'/);
-  assert.match(viewer, /await applyFit\('page'(?:, \{ top: true \})?\)/);
+test('PDF starts in page-width mode', () => {
+  assert.match(viewer, /state\.fit = 'width'/);
+  assert.match(viewer, /await applyFit\('width', \{ top: true \}\)/);
   assert.match(viewer, /restoreView\(stage, ratios, center, top, bottom\)/);
   assert.match(css, /\.pdf-pages\{width:max-content;min-width:100%;min-height:100%/);
   assert.match(css, /\.pdf-pages\.is-contained\{align-items:center\}/);
@@ -40,6 +40,10 @@ test('compact icon controls keep accessible German labels and active-state feedb
   assert.match(css, /\.pdf-tool\.active/);
   assert.match(css, /\.pdf-icon,\.pdf-tool\{width:28px;min-width:28px;height:28px/);
   assert.match(css, /\.pdf-tool svg\{display:block;width:18px;height:18px/);
+  assert.match(viewer, /pdf-page-field" title="Aktuelle Seitenzahl/);
+  assert.match(viewer, /id="pdfPage"[^>]*title="Seitennummer eingeben"/);
+  assert.match(viewer, /id="pdfZoom"[^>]*title="Zoomstufe einstellen"/);
+  assert.match(css, /\.pdf-page-field input\{width:28px;min-width:28px;height:28px/);
 });
 
 test('free zoom reaches 600 percent and keeps oversized pages pannable', () => {
