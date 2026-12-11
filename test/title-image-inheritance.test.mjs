@@ -9,9 +9,10 @@ const titleEnd = index.indexOf('function chooseTitleImage(', titleStart);
 const taxaStart = index.indexOf('function taxa(', titleEnd);
 const taxaEnd = index.indexOf('function hasKnowledgeText(', taxaStart);
 
-function createRenderer(titleImages) {
+function createRenderer(titleImages, path = []) {
   const sandbox = {
     titleImages,
+    path,
     esc: (value) => String(value ?? ''),
     title: (value) => String(value ?? ''),
   };
@@ -33,12 +34,12 @@ test('taxon preview cards inherit the nearest available ancestor image in graysc
   const genusCard = createRenderer({
     'group:Fische': 'group-preview.jpg',
     'family:Serranidae': 'family-preview.jpg',
-  })([record], 'genus', 'Gattungen');
+  }, ['Fische', 'Serranidae'])([record], 'genus', 'Gattungen');
   const speciesCard = createRenderer({
     'group:Fische': 'group-preview.jpg',
     'family:Serranidae': 'family-preview.jpg',
     'genus:Epinephelus': 'genus-preview.jpg',
-  })([record], 'species', 'Arten');
+  }, ['Fische', 'Serranidae', 'Epinephelus'])([record], 'species', 'Arten');
 
   assert.match(genusCard, /src="family-preview\.jpg" alt="Titelbild" style="filter:grayscale\(1\)"/);
   assert.doesNotMatch(genusCard, /src="group-preview\.jpg"/);
@@ -46,8 +47,8 @@ test('taxon preview cards inherit the nearest available ancestor image in graysc
 });
 
 test('taxon cards fall back to the next ancestor with an image, or keep the diamond', () => {
-  const inherited = createRenderer({ 'group:Fische': 'group-preview.jpg' })([record], 'species', 'Arten');
-  const empty = createRenderer({})([record], 'species', 'Arten');
+  const inherited = createRenderer({ 'group:Fische': 'group-preview.jpg' }, ['Fische', 'Serranidae', 'Epinephelus'])([record], 'species', 'Arten');
+  const empty = createRenderer({}, ['Fische', 'Serranidae', 'Epinephelus'])([record], 'species', 'Arten');
 
   assert.match(inherited, /src="group-preview\.jpg" alt="Titelbild" style="filter:grayscale\(1\)"/);
   assert.match(empty, /◆/);
@@ -58,8 +59,25 @@ test('an image assigned directly to a card stays in full color', () => {
   const own = createRenderer({
     'species:marginatus': 'species-preview.jpg',
     'genus:Epinephelus': 'genus-preview.jpg',
-  })([record], 'species', 'Arten');
+  }, ['Fische', 'Serranidae', 'Epinephelus'])([record], 'species', 'Arten');
 
   assert.match(own, /src="species-preview\.jpg" alt="Titelbild"/);
   assert.doesNotMatch(own, /filter:grayscale/);
+});
+
+test('group images inherit into family cards for every configured organism group', () => {
+  const groups = [
+    'Tiere', 'Pflanzen', 'Fische', 'Schwämme', 'Korallen', 'Weichkorallen',
+    'Röhrenwürmer', 'Krebse', 'Weichtiere', 'Stachelhäuter', 'Nesseltiere', 'Sonstige',
+  ];
+
+  for (const group of groups) {
+    const markup = createRenderer({ [`group:${group}`]: `${group}-preview.jpg` }, [group])(
+      [{ ...record, group, family: `${group} family` }],
+      'family',
+      'Familien',
+    );
+    assert.ok(markup.includes(`src="${group}-preview.jpg"`), group);
+    assert.ok(markup.includes('filter:grayscale(1)'), group);
+  }
 });
