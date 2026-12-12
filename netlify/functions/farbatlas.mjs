@@ -1020,7 +1020,13 @@ export default async (req) => {
     }
 
     if (body.action === "get-image") {
-      await authenticateDataset(req, stores, body);
+      const claims = readToken(req);
+      if (claims?.role === "admin") {
+        const entry = await getDatasetEntry(stores.datasets, body.name);
+        if (!entry) throw new ValidationError("Datensatz nicht gefunden.", 404);
+      } else {
+        await authenticateDataset(req, stores, body);
+      }
       const arrayBuffer = await stores.images.get(body.imageKey, { type: "arrayBuffer" });
       if (!arrayBuffer) throw new ValidationError("Bild nicht gefunden.", 404);
       const metadata = await stores.images.getMetadata(body.imageKey);
