@@ -30,7 +30,7 @@
     if (value < 1024 * 1024) return `${Math.round(value / 1024)} KB`;
     return `${(value / 1024 / 1024).toFixed(1)} MB`;
   };
-  const session = { name: '', password: '', payload: null, versionTag: '' };
+  const session = { name: '', password: '', payload: null, versionTag: '', lastServerSyncAt: '' };
   const memoryUrls = new Map();
   const inflight = new Map();
   const observedImages = new WeakSet();
@@ -142,6 +142,14 @@
   }
 
   const cacheKey = (name, variant, key) => `${String(name || '').toLowerCase()}|${variant}|${key}`;
+
+  function clearMemoryUrls() {
+    memoryUrls.forEach((url) => { try { URL.revokeObjectURL(url); } catch {} });
+    memoryUrls.clear();
+    inflight.clear();
+    galleryGeneration += 1;
+    thumbnailPrefetchGeneration += 1;
+  }
 
   function base64ToBlob(data, type) {
     const binary = atob(data);
@@ -493,11 +501,16 @@
     recordEdits = snapshot.recordEdits || {};
     titleImages = snapshot.titleImages || {};
     deletedRecords = new Set(snapshot.deleted || []);
-    delete GROUPS.Tiere;
-    delete GROUPS.Pflanzen;
-    Object.entries(savedGroups).forEach(([groupName, data]) => {
-      GROUPS[groupName] = [data.icon || '🔬', data.c1 || '#68c7c2', data.c2 || '#357b8c', data.families || []];
-    });
+    if (typeof replaceDatasetGroups === 'function') replaceDatasetGroups(savedGroups);
+    else {
+      delete GROUPS.Tiere;
+      delete GROUPS.Pflanzen;
+      Object.entries(savedGroups).forEach(([groupName, data]) => {
+        GROUPS[groupName] = [data.icon || '🔬', data.c1 || '#68c7c2', data.c2 || '#357b8c', data.families || []];
+      });
+    }
+    if (typeof undoStack !== 'undefined') undoStack = [];
+    if (typeof lastSavedState !== 'undefined') lastSavedState = null;
     if (typeof rebuild === 'function') rebuild();
     if (typeof go === 'function') go([], false);
     updatePendingNotice();
@@ -559,30 +572,41 @@
     return pending.length;
   }
 
-  function applyPayload(payload, name, versionTag = '') {
+  /* Farbatlas dataset-scoped cache runtime bridge v2 */
+  function applyPayload(payload, name, versionTag = '', options = {}) {
     if (typeof clearSearch === 'function') clearSearch();
+    clearMemoryUrls();
+    pendingSync = null;
     datasetLoaded = true;
     currentDatasetName = String(name || 'Geladener Datensatz');
     session.name = currentDatasetName;
     session.payload = payload;
     session.versionTag = versionTag || '';
+    session.lastServerSyncAt = options.fromCache
+      ? String(options.lastServerSyncAt || '')
+      : new Date().toISOString();
     imported = (payload.images || []).filter((item) => !String(item.name || '').startsWith('dummy_')).map((item) => ({
       ...item,
       src: item.src && !item.imageKey ? item.src : PLACEHOLDER,
       pendingUpload: !item.imageKey,
     }));
-    delete GROUPS.Tiere;
-    delete GROUPS.Pflanzen;
-    savedGroups = payload.savedGroups || {};
-    delete savedGroups.Tiere;
-    delete savedGroups.Pflanzen;
+    if (typeof replaceDatasetGroups === 'function') replaceDatasetGroups(payload.savedGroups || {});
+    else {
+      delete GROUPS.Tiere;
+      delete GROUPS.Pflanzen;
+      savedGroups = payload.savedGroups || {};
+      delete savedGroups.Tiere;
+      delete savedGroups.Pflanzen;
+      Object.entries(savedGroups).forEach(([groupName, data]) => {
+        GROUPS[groupName] = [data.icon || '🔬', data.c1 || '#68c7c2', data.c2 || '#357b8c', data.families || []];
+      });
+    }
     groupMoves = payload.groupMoves || {};
     recordEdits = payload.recordEdits || {};
     titleImages = payload.titleImages || {};
     deletedRecords = new Set(payload.deleted || []);
-    Object.entries(savedGroups).forEach(([groupName, data]) => {
-      GROUPS[groupName] = [data.icon || '🔬', data.c1 || '#68c7c2', data.c2 || '#357b8c', data.families || []];
-    });
+    if (typeof undoStack !== 'undefined') undoStack = [];
+    if (typeof lastSavedState !== 'undefined') lastSavedState = null;
     if (typeof saveGroupSettings === 'function') saveGroupSettings();
     rebuild();
     go([], false);
@@ -597,11 +621,12 @@
     window.FarbatlasRuntime ||= {};
     Object.assign(window.FarbatlasRuntime, {
       version: VERSION,
-      getDataset: () => ({ name: session.name, loaded: datasetLoaded, images: Array.isArray(imported) ? imported : [] }),
+      getDataset: () => ({ name: session.name, loaded: datasetLoaded, images: Array.isArray(imported) ? imported : [], versionTag: session.versionTag, lastServerSyncAt: session.lastServerSyncAt }),
       loadTeachingImage: async (recordOrName, options = {}) => assetUrl(itemFor(recordOrName), 'teaching', options),
       ensureTeachingImages: hydrateAllTeachingImages,
       getDataSaver: () => dataSaver,
       applyDatasetPayload,
+      activateCachedDataset,
     });
     if (typeof updateDatasetIndicator === 'function') updateDatasetIndicator(dataSaver ? 'Datensparmodus' : 'Vorschaubilder werden bei Bedarf geladen');
     if (datasetLoaded && typeof scheduleDatasetCache === 'function') scheduleDatasetCache();
@@ -616,12 +641,36 @@
     showOfflineManifest();
     return { name: session.name, versionTag: session.versionTag };
   }
+  async function activateCachedDataset(snapshot) {
+    if (!snapshot || !Array.isArray(snapshot.imported)) throw new Error('Der lokale Datensatz-Cache ist unvollständig.');
+    const payload = {
+      version: VERSION,
+      app: document.title,
+      images: snapshot.imported,
+      savedGroups: snapshot.savedGroups || {},
+      groupMoves: snapshot.groupMoves || {},
+      recordEdits: snapshot.recordEdits || {},
+      titleImages: snapshot.titleImages || {},
+      deleted: snapshot.deleted || [],
+    };
+    applyPayload(payload, snapshot.name, snapshot.versionTag || '', {
+      fromCache: true,
+      lastServerSyncAt: snapshot.lastServerSyncAt || '',
+    });
+    const local = await storedPendingSync(snapshot.name);
+    if (local) applyPendingSnapshot(local);
+    installLazyImages();
+    showOfflineManifest();
+    updatePendingNotice();
+    return { name: session.name, versionTag: session.versionTag, pending: Boolean(local) };
+  }
 
   function exposeRuntimeBridge() {
     window.FarbatlasRuntime ||= {};
     Object.assign(window.FarbatlasRuntime, {
       version: VERSION,
       applyDatasetPayload,
+      activateCachedDataset,
       getDataSaver: () => dataSaver,
     });
   }
@@ -669,6 +718,7 @@
         expectedVersionTag: create ? undefined : (pendingSync?.baseVersionTag || session.versionTag || ''),
       });
       session.versionTag = result.versionTag || session.versionTag;
+      session.lastServerSyncAt = new Date().toISOString();
       imported.forEach((item) => { if (item?.imageKey) item.pendingUpload = false; });
       await clearPendingSync(name);
       publishDatasetContext(name, true);
@@ -692,6 +742,7 @@
       const result = await api('load', { name, password });
       session.name = result.name || name;
       session.password = password;
+      session.lastServerSyncAt = new Date().toISOString();
       const local = await storedPendingSync(session.name);
       if (local) {
         session.payload = result.payload || {};
