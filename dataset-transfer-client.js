@@ -176,6 +176,257 @@
     return files;
   }
 
+  /* Farbatlas readable JPG/PDF sidecar export v1 */
+
+  const READABLE_EXPORT_ROOT = 'Lesbare Dateien';
+
+  function safeReadableExportName(value, fallback) {
+
+    const raw = String(value || fallback || 'Datei')
+
+      .normalize('NFKC')
+
+      .replace(/[<>:"/\|?*\u0000-\u001f]/g, '_')
+
+      .replace(/[. ]+$/g, '')
+
+      .trim();
+
+    return (raw || String(fallback || 'Datei')).slice(0, 140);
+
+  }
+
+  function uniqueReadablePath(usedPaths, directory, preferredName, extension) {
+
+    const withoutExtension = String(preferredName || '').replace(/\.[^.]+$/u, '');
+
+    const base = safeReadableExportName(withoutExtension, 'Datei');
+
+    let counter = 1;
+
+    let fileName = base + extension;
+
+    let fullPath = directory + '/' + fileName;
+
+    while (usedPaths.has(fullPath.toLocaleLowerCase('de-DE'))) {
+
+      counter += 1;
+
+      fileName = base + ' (' + counter + ')' + extension;
+
+      fullPath = directory + '/' + fileName;
+
+    }
+
+    usedPaths.add(fullPath.toLocaleLowerCase('de-DE'));
+
+    return fullPath;
+
+  }
+
+  function readableImageBaseName(image, index) {
+
+    const raw = String(image?.fileName || image?.name || image?.title || '').trim();
+
+    const lastMetadataPart = raw.includes('#') ? raw.split('#').pop() : raw;
+
+    const leaf = String(lastMetadataPart || '').split(/[\/\\]/).pop();
+
+    const label = safeReadableExportName(leaf || image?.title || 'Bild ' + (index + 1), 'Bild ' + (index + 1))
+
+      .replace(/\.[^.]+$/u, '');
+
+    return String(index + 1).padStart(4, '0') + ' - ' + label;
+
+  }
+
+  async function imageElementForBlob(blob) {
+
+    const objectUrl = URL.createObjectURL(blob);
+
+    try {
+
+      const image = new Image();
+
+      image.decoding = 'async';
+
+      await new Promise((resolve, reject) => {
+
+        image.onload = resolve;
+
+        image.onerror = () => reject(new Error('Eine Bilddatei konnte nicht als JPG gelesen werden.'));
+
+        image.src = objectUrl;
+
+      });
+
+      return image;
+
+    } finally {
+
+      URL.revokeObjectURL(objectUrl);
+
+    }
+
+  }
+
+  async function asJpegBlob(blob) {
+
+    const signature = new Uint8Array(await blob.slice(0, 3).arrayBuffer());
+
+    if (signature[0] === 0xff && signature[1] === 0xd8 && signature[2] === 0xff) {
+
+      return new Blob([await blob.arrayBuffer()], { type: 'image/jpeg' });
+
+    }
+
+    let drawable;
+
+    let closeDrawable = false;
+
+    if (typeof createImageBitmap === 'function') {
+
+      drawable = await createImageBitmap(blob);
+
+      closeDrawable = typeof drawable.close === 'function';
+
+    } else {
+
+      drawable = await imageElementForBlob(blob);
+
+    }
+
+    try {
+
+      const width = Number(drawable.width || drawable.naturalWidth);
+
+      const height = Number(drawable.height || drawable.naturalHeight);
+
+      if (!width || !height) throw new Error('Eine Bilddatei besitzt keine gültigen Abmessungen.');
+
+      const canvas = document.createElement('canvas');
+
+      canvas.width = width;
+
+      canvas.height = height;
+
+      const context = canvas.getContext('2d', { alpha: false });
+
+      if (!context) throw new Error('JPG-Konvertierung ist in diesem Browser nicht verfügbar.');
+
+      context.fillStyle = '#ffffff';
+
+      context.fillRect(0, 0, width, height);
+
+      context.drawImage(drawable, 0, 0, width, height);
+
+      const jpeg = await new Promise((resolve, reject) => canvas.toBlob(
+
+        (value) => value ? resolve(value) : reject(new Error('JPG-Datei konnte nicht erzeugt werden.')),
+
+        'image/jpeg',
+
+        0.95,
+
+      ));
+
+      return jpeg;
+
+    } finally {
+
+      if (closeDrawable) drawable.close();
+
+    }
+
+  }
+
+  async function writeReadableJpeg(root, image, index, variant, blob, usedPaths) {
+
+    if (!root) return;
+
+    const jpeg = await asJpegBlob(blob);
+
+    const directory = variant === 'thumbnail'
+
+      ? READABLE_EXPORT_ROOT + '/Bilder (JPG)/Vorschaubilder'
+
+      : READABLE_EXPORT_ROOT + '/Bilder (JPG)/Originale';
+
+    const baseName = readableImageBaseName(image, index);
+
+    const path = uniqueReadablePath(usedPaths, directory, baseName, '.jpg');
+
+    await writeFile(root, path, jpeg);
+
+  }
+
+  async function assertCompletePdf(blob, expectedBytes, expectedHash, label) {
+
+    if (blob.size !== Number(expectedBytes)) throw new Error('Lernmaterial „' + label + '“ ist unvollständig.');
+
+    const signature = new TextDecoder('ascii').decode(await blob.slice(0, 5).arrayBuffer());
+
+    if (signature !== '%PDF-') throw new Error('Lernmaterial „' + label + '“ ist keine gültige PDF-Datei.');
+
+    const actualHash = await sha256(blob);
+
+    if (actualHash !== String(expectedHash || '').toLowerCase()) {
+
+      throw new Error('Lernmaterial „' + label + '“ ist unvollständig oder beschädigt.');
+
+    }
+
+  }
+
+  async function writeReadablePdf(root, node, index, blob, usedPaths) {
+
+    if (!root) return;
+
+    const preferred = node?.fileName || node?.title || 'Unterrichtsmaterial ' + (index + 1) + '.pdf';
+
+    const numbered = String(index + 1).padStart(3, '0') + ' - ' + preferred;
+
+    const path = uniqueReadablePath(
+
+      usedPaths,
+
+      READABLE_EXPORT_ROOT + '/Unterrichtsmaterialien (PDF)',
+
+      numbered,
+
+      '.pdf',
+
+    );
+
+    await writeFile(root, path, new Blob([await blob.arrayBuffer()], { type: 'application/pdf' }));
+
+  }
+
+  async function writeReadableExportInfo(root) {
+
+    if (!root) return;
+
+    const text = [
+
+      'FARBATLAS – DIREKT LESBARE KOPIEN',
+
+      '',
+
+      'Dieser Ordner enthält unverschlüsselte JPG- und PDF-Kopien zur direkten lokalen Nutzung.',
+
+      'Die geschützten Dateien im Ordner "encrypted" und manifest.json bleiben für den vollständigen Wiederimport erforderlich.',
+
+      'Zum Wiederimport immer den vollständigen Exportordner unverändert auswählen.',
+
+      'Die lesbaren Kopien dürfen entfernt werden; dadurch gehen jedoch nur diese Zusatzkopien verloren, nicht die geschützte Sicherung.',
+
+    ].join('\n');
+
+    await writeFile(root, READABLE_EXPORT_ROOT + '/README.txt', text);
+
+  }
+
+
   async function exportDataset(sourceName) {
     if (busy) return;
 
@@ -272,22 +523,29 @@
       };
 
       const images = Array.isArray(bundle.payload?.images) ? bundle.payload.images : [];
+
+      const readableExportPaths = new Set();
+
+      await writeReadableExportInfo(packageDirectory);
       for (let index = 0; index < images.length; index += 1) {
         const image = images[index];
         if (image?.imageKey) {
           const result = await api('get-image', { name: sourceName, imageKey: image.imageKey });
           const blob = new Blob([base64Bytes(result.data)], { type: result.type || 'image/jpeg' });
           await addAsset({ path: (id) => `assets/images/${id}.bin`, kind: 'image', ownerIndex: index, variant: 'teaching', blob, contentType: result.type || 'image/jpeg' });
+          await writeReadableJpeg(packageDirectory, image, index, 'teaching', blob, readableExportPaths);
         } else if (/^data:image\//i.test(String(image?.src || '')) && !/^data:image\/svg\+xml/i.test(String(image.src))) {
           const response = await fetch(image.src);
           if (!response.ok) throw new Error(`Bild „${image.name || index + 1}“ konnte nicht gelesen werden.`);
           const blob = await response.blob();
           await addAsset({ path: (id) => `assets/images/${id}.bin`, kind: 'image', ownerIndex: index, variant: 'teaching', blob, contentType: blob.type || 'image/jpeg' });
+          await writeReadableJpeg(packageDirectory, image, index, 'teaching', blob, readableExportPaths);
         }
         if (image?.thumbnailKey) {
           const result = await api('get-image', { name: sourceName, imageKey: image.thumbnailKey });
           const blob = new Blob([base64Bytes(result.data)], { type: result.type || 'image/jpeg' });
           await addAsset({ path: (id) => `assets/images/${id}.bin`, kind: 'image', ownerIndex: index, variant: 'thumbnail', blob, contentType: result.type || 'image/jpeg' });
+          await writeReadableJpeg(packageDirectory, image, index, 'thumbnail', blob, readableExportPaths);
         }
         status(`Bilder werden verschlüsselt und exportiert … ${index + 1} von ${images.length}`);
       }
@@ -302,9 +560,9 @@
           chunks.push(base64Bytes(result.data));
         }
         const blob = new Blob(chunks, { type: 'application/pdf' });
-        if (blob.size !== Number(node.bytes) || await sha256(blob) !== String(node.sha256).toLowerCase()) {
-          throw new Error(`Lernmaterial „${node.fileName || node.title}“ ist unvollständig oder beschädigt.`);
-        }
+        await assertCompletePdf(blob, node.bytes, node.sha256, node.fileName || node.title);
+
+          await writeReadablePdf(packageDirectory, node, index, blob, readableExportPaths);
         await addAsset({ path: (id) => `assets/materials/${id}.pdf`, kind: 'pdf', materialId: node.id, blob, contentType: 'application/pdf', hash: String(node.sha256).toLowerCase() });
         status(`Lernmaterialien werden verschlüsselt und exportiert … ${index + 1} von ${pdfs.length}`);
       }
