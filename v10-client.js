@@ -572,6 +572,39 @@
     return pending.length;
   }
 
+  /* Farbatlas thumbnail load notice v1 */
+  function missingThumbnailSummary() {
+    const items = Array.isArray(imported)
+      ? imported.filter((item) => item && !String(item.name || '').startsWith('dummy_'))
+      : [];
+    const missing = items.filter((item) => !(item.thumbnailKey || item.thumbnailBlob || item.thumbnailSrc));
+    return { total: items.length, missing: missing.length };
+  }
+
+  function updateThumbnailLoadNotice() {
+    const summary = missingThumbnailSummary();
+    const notice = q('#thumbnailLoadNotice');
+    if (!notice) return summary;
+    const visible = Boolean(datasetLoaded && session.name && summary.missing > 0);
+    notice.classList.toggle('hidden', !visible);
+    if (!visible) {
+      notice.textContent = '';
+      return summary;
+    }
+    const available = Math.max(0, summary.total - summary.missing);
+    notice.innerHTML = `<b>⚠️ Für diesen Datensatz fehlen Vorschaubilder.</b><br>Vorhanden: ${available} von ${summary.total}. Fehlend: ${summary.missing}. Der Datensatz bleibt nutzbar; betroffene Karten können einen Platzhalter zeigen. <span class="admin-only">Im Adminmodus kannst du die fehlenden Vorschaubilder prüfen und erzeugen.</span><div class="farbatlas-speed-actions admin-only"><button id="thumbnailLoadNoticeOpen" class="btn primary">Vorschaubild-Verwaltung öffnen</button></div>`;
+    const openButton = q('#thumbnailLoadNoticeOpen');
+    if (openButton) openButton.onclick = async () => {
+      const panel = q('#thumbnailAdminPanel');
+      if (panel) panel.classList.remove('hidden');
+      const toggle = q('#thumbnailAdminToggle');
+      if (toggle) toggle.setAttribute('aria-expanded', 'true');
+      panel?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      await thumbnailAdminStatus();
+    };
+    return summary;
+  }
+
   /* Farbatlas dataset-scoped cache runtime bridge v2 */
   function applyPayload(payload, name, versionTag = '', options = {}) {
     if (typeof clearSearch === 'function') clearSearch();
@@ -612,6 +645,7 @@
     go([], false);
     publishDatasetContext(currentDatasetName, true);
     updatePendingNotice();
+    updateThumbnailLoadNotice();
   }
 
   function publishDatasetContext(name, loaded = true) {
@@ -1172,6 +1206,7 @@
       }
       status.textContent = `${completed} Vorschaubilder wurden erzeugt. Kein Unterrichtsbild wurde ersetzt oder gelöscht.`;
       await thumbnailAdminStatus();
+      updateThumbnailLoadNotice();
       if (typeof rebuild === 'function') rebuild();
     } catch (error) {
       status.textContent = `Nach ${completed} Bildern angehalten: ${error.message}`;
@@ -1192,7 +1227,7 @@
         <div class="farbatlas-speed-actions"><button id="prepareOfflineThumbnails" class="btn primary">Datensparend: Texte + alle Vorschaubilder</button><button id="prepareOfflineComplete" class="btn good">Komplett: zusätzlich alle Unterrichtsbilder</button></div>
         <div class="farbatlas-track"><div id="offlineLibraryProgress"></div></div><div id="offlineLibraryProgressText" class="statusline">Noch nicht gestartet.</div><div id="offlineLibraryStatus" class="offline-library-status">Öffne zuerst den Datensatz, den du vorbereiten möchtest.</div>
         <div class="farbatlas-offline-help"><b>Eigene Fotos ohne Internet</b><p>Neue Fotos werden auf diesem Gerät sofort als Unterrichtsbild und Vorschaubild vorbereitet. Sie sind noch nicht Teil der gemeinsamen Bibliothek. Sobald wieder Internet verfügbar ist, öffne denselben Datensatz und speichere ihn. Schließe die App erst nach der Erfolgsmeldung.</p></div>
-      </details><div id="offlinePendingNotice" class="farbatlas-pending hidden"></div>
+      </details><div id="offlinePendingNotice" class="farbatlas-pending hidden"></div><div id="thumbnailLoadNotice" class="thumbnail-load-notice hidden" role="status" aria-live="polite"></div>
     </section>`);
     q('#dataSaverCheckbox').onchange = (event) => {
       dataSaver = Boolean(event.target.checked);
@@ -1217,12 +1252,14 @@
       .farbatlas-speed-row{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}.farbatlas-speed-row label{white-space:nowrap}.farbatlas-speed-panel details{margin-top:13px}.farbatlas-speed-panel summary{cursor:pointer;padding:10px;border-radius:10px;background:#e0f2f4}
       .farbatlas-offline-help{margin:12px 0;padding:12px;border-radius:11px;background:#fff}.farbatlas-offline-help ol{padding-left:22px}.farbatlas-speed-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.farbatlas-track{height:14px;border-radius:999px;background:#c9dfe2;overflow:hidden}.farbatlas-track>div{height:100%;width:0;background:linear-gradient(90deg,#24bfd0,#16885a);transition:width .18s}.offline-library-status,.farbatlas-pending{margin-top:10px;padding:11px;border-radius:11px;background:#e7f5f7}.offline-library-status.success{background:#e3f7e9;color:#125b31}.offline-library-status.error{background:#ffe5e5;color:#811d1d}.farbatlas-pending{background:#fff2cc;color:#665000}
       .farbatlas-load-detail{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:20;border:0;border-radius:14px;padding:13px 17px;background:#fff;color:#062d40;font-weight:800;box-shadow:0 5px 20px #0008;cursor:pointer}.farbatlas-load-detail:disabled{opacity:.8}.farbatlas-detail-loading{min-height:420px;display:grid;place-items:center;align-content:center;text-align:center;padding:30px}.farbatlas-spinner{width:52px;height:52px;border:6px solid #cce4e8;border-top-color:#087f9c;border-radius:50%;animation:farbatlas-spin .8s linear infinite}.farbatlas-detail-error{position:absolute;left:12px;right:12px;bottom:12px;padding:10px;border-radius:10px;background:#ffe5e5;color:#811d1d;text-align:center}.farbatlas-image-unavailable{background:#e8f2f3}
+      .thumbnail-load-notice{margin-top:10px;padding:12px;border:1px solid #e4c56b;border-radius:11px;background:#fff4cf;color:#654d00}.thumbnail-load-notice b{color:#594200}.thumbnail-load-notice .farbatlas-speed-actions{margin-bottom:0}
       .thumbnail-admin-toggle{width:100%;border:0;border-radius:15px;padding:15px 18px;background:#14745c;color:#fff;font-size:18px;font-weight:800;text-align:left;margin-top:14px}.thumbnail-admin-panel{margin-top:12px;padding:16px;border:1px solid #b9dccf;border-radius:14px;background:#f4fbf7}.thumbnail-admin-metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.thumbnail-admin-metrics>div{text-align:center;padding:9px;border-radius:10px;background:#fff}.thumbnail-admin-metrics b,.thumbnail-admin-metrics span{display:block}.thumbnail-admin-metrics b{font-size:21px}
       @keyframes farbatlas-spin{to{transform:rotate(360deg)}}@media(max-width:700px){.farbatlas-speed-row{grid-template-columns:1fr}.thumbnail-admin-metrics{grid-template-columns:repeat(2,1fr)}.farbatlas-load-detail{width:calc(100% - 28px)}}
     `;
     document.head.appendChild(style);
     updateDataSaverUi();
     updatePendingNotice();
+    updateThumbnailLoadNotice();
   }
 
   async function registerServiceWorker() {
