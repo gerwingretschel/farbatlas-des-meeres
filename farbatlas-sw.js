@@ -1,5 +1,5 @@
 /* Farbatlas: kleine App-Grundlage für vorbereitete Offline-Bibliotheken */
-const CACHE = 'farbatlas-app-shell-v14-dataset-transfer';
+const CACHE = 'farbatlas-app-shell-v14-dataset-transfer-large-export-v1';
 const SHELL = [
   '/',
   '/index.html',
@@ -9,6 +9,7 @@ const SHELL = [
   '/image-compression-client.js',
   '/learning-materials-viewer.js',
   '/learning-materials-client.js',
+  '/large-dataset-export-client.js',
   '/dataset-transfer-client.js',
   '/learning-materials.css',
   '/vendor/pdfjs/pdf.mjs',

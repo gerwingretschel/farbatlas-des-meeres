@@ -1267,6 +1267,178 @@ export default async (req) => {
       await cleanupExpiredDatasetTransfers(stores).catch((error) => console.error("DATASET_TRANSFER_SWEEP_FAILED", error));
     }
 
+    /* FARBTALAS_LARGE_EXPORT_V1: bounded, retryable export endpoints */
+    if (body.action === "dataset-transfer-export-core-chunk") {
+      const sourceName = normalizeName(body.name);
+      const datasetName = normalizeName(body.datasetName);
+      const password = String(body.password || "");
+      const credentialSalt = String(body.credentialSalt || "").toLowerCase();
+      const chunkIndex = Number(body.chunkIndex);
+      if (!sourceName || !datasetName || datasetName.length > 160 || !password.trim() || password.length > 256) {
+        throw new ValidationError("Neuer Datensatzname und Passwort sind erforderlich.");
+      }
+      if (!/^[a-f0-9]{32}$/.test(credentialSalt)) throw new ValidationError("Ungültiger Export-Salt.");
+      const entry = await getDatasetEntry(stores.datasets, sourceName);
+      if (!entry) throw new ValidationError("Datensatz nicht gefunden.", 404);
+      const materialEntry = await getMaterialManifestEntry(stores.materialManifests, sourceName);
+      const core = Buffer.from(JSON.stringify({
+        format: "farbatlas-dataset",
+        version: 1,
+        datasetName,
+        payload: entry.data.payload,
+        materials: publicMaterialManifest(materialEntry.data),
+      }));
+      const chunkSize = 192 * 1024;
+      const chunkCount = Math.max(1, Math.ceil(core.length / chunkSize));
+      if (!Number.isInteger(chunkIndex) || chunkIndex < 0 || chunkIndex >= chunkCount) {
+        throw new ValidationError("Ungültiger Grunddaten-Abschnitt.");
+      }
+      const chunk = core.subarray(chunkIndex * chunkSize, Math.min(core.length, (chunkIndex + 1) * chunkSize));
+      return reply({
+        data: chunk.toString("base64"),
+        bytes: core.length,
+        sha256: sha256(core),
+        chunkIndex,
+        chunkCount,
+        credential: { salt: credentialSalt, passwordHash: passwordHash(password, credentialSalt) },
+      });
+    }
+
+    if (body.action === "dataset-transfer-export-image-chunk") {
+      const sourceName = normalizeName(body.name);
+      const imageKey = validateImageKey(body.imageKey);
+      const chunkIndex = Number(body.chunkIndex);
+      if (!sourceName) throw new ValidationError("Datensatzname fehlt.");
+      const metadata = await stores.images.getMetadata(imageKey);
+      if (metadata?.metadata?.dataset !== datasetKey(sourceName)) {
+        throw new ValidationError("Bild gehört nicht zu diesem Datensatz.", 403);
+      }
+      const value = await stores.images.get(imageKey, { type: "arrayBuffer", consistency: "strong" });
+      if (!value) throw new ValidationError("Bild nicht gefunden.", 404);
+      const bytes = Buffer.from(value);
+      const chunkSize = 192 * 1024;
+      const chunkCount = Math.max(1, Math.ceil(bytes.length / chunkSize));
+      if (!Number.isInteger(chunkIndex) || chunkIndex < 0 || chunkIndex >= chunkCount) {
+        throw new ValidationError("Ungültiger Bildabschnitt.");
+      }
+      const chunk = bytes.subarray(chunkIndex * chunkSize, Math.min(bytes.length, (chunkIndex + 1) * chunkSize));
+      return reply({
+        data: chunk.toString("base64"),
+        type: String(metadata?.metadata?.contentType || "image/jpeg"),
+        bytes: bytes.length,
+        chunkIndex,
+        chunkCount,
+      });
+    }
+
+    if (body.action === "dataset-transfer-export-history-list") {
+      const sourceName = normalizeName(body.name);
+      const category = String(body.category || "");
+      const cursor = String(body.cursor || "");
+      if (!sourceName) throw new ValidationError("Datensatzname fehlt.");
+      let store;
+      let prefix;
+      if (category === "course-audit") {
+        store = stores.audit;
+        prefix = `audit-${datasetKey(sourceName)}-`;
+      } else if (category === "material-audit") {
+        store = stores.materialAudit;
+        prefix = `material-audit-${datasetKey(sourceName)}-`;
+      } else if (category === "compression-runs") {
+        store = stores.imageBackups;
+        prefix = "run-";
+      } else {
+        throw new ValidationError("Ungültige Historienkategorie.");
+      }
+      const page = await store.list({ prefix, ...(cursor ? { cursor } : {}) });
+      return reply({
+        keys: (page.blobs || []).map((item) => item.key),
+        nextCursor: page.nextCursor || "",
+      });
+    }
+
+    if (body.action === "dataset-transfer-export-compression-run-page") {
+      const sourceName = normalizeName(body.name);
+      const sourceKey = String(body.sourceKey || "");
+      const offset = Number(body.offset || 0);
+      if (!sourceName || !/^run-[a-z0-9-]+$/i.test(sourceKey) || !Number.isInteger(offset) || offset < 0) {
+        throw new ValidationError("Ungültige Bild-Rücksicherungsseite.");
+      }
+      const run = await stores.imageBackups.get(sourceKey, { type: "json", consistency: "strong" });
+      if (!run || run.datasetKey !== datasetKey(sourceName)) return reply({ skip: true, done: true });
+      const runId = validateCompressionRunId(run.runId);
+      if (sourceKey !== compressionRunKey(runId)) throw new ValidationError("Ungültige Bild-Rücksicherung.");
+      const entries = Object.entries(run.items || {}).filter(([, item]) => item?.backupKey);
+      const pageSize = 20;
+      const page = entries.slice(offset, offset + pageSize);
+      const runBytes = Buffer.from(JSON.stringify(run));
+      return reply({
+        runFile: offset === 0 ? {
+          kind: "history-json",
+          historyType: "compression-run",
+          sourceKey,
+          sourceRunId: runId,
+          bytes: runBytes.length,
+          sha256: sha256(runBytes),
+        } : null,
+        backups: page.map(([imageKey, item]) => ({
+          sourceKey: String(item.backupKey),
+          sourceRunId: runId,
+          sourceImageKey: validateImageKey(imageKey),
+          fileName: String(item.fileName || imageKey),
+        })),
+        nextOffset: offset + page.length,
+        done: offset + page.length >= entries.length,
+      });
+    }
+
+    if (body.action === "dataset-transfer-export-history-describe") {
+      const sourceName = normalizeName(body.name);
+      const wanted = datasetKey(sourceName);
+      const category = String(body.category || "");
+      const sourceKey = String(body.sourceKey || "");
+      if (!sourceName || !sourceKey) throw new ValidationError("Historienquelle fehlt.");
+      let bytes;
+      let file;
+      if (category === "course-audit" && sourceKey.startsWith(`audit-${wanted}-`)) {
+        const value = await stores.audit.get(sourceKey, { type: "json", consistency: "strong" });
+        if (!value || datasetKey(value.dataset) !== wanted) return reply({ skip: true });
+        bytes = Buffer.from(JSON.stringify(value));
+        file = { kind: "history-json", historyType: "course-audit", sourceKey };
+      } else if (category === "material-audit" && sourceKey.startsWith(`material-audit-${wanted}-`)) {
+        const value = await stores.materialAudit.get(sourceKey, { type: "json", consistency: "strong" });
+        if (!value || datasetKey(value.dataset) !== wanted) return reply({ skip: true });
+        bytes = Buffer.from(JSON.stringify(value));
+        file = { kind: "history-json", historyType: "material-audit", sourceKey };
+      } else if (category === "compression-backup") {
+        const runId = validateCompressionRunId(body.sourceRunId);
+        const imageKey = validateImageKey(body.sourceImageKey);
+        const run = await stores.imageBackups.get(compressionRunKey(runId), { type: "json", consistency: "strong" });
+        if (!run || run.datasetKey !== wanted || run.items?.[imageKey]?.backupKey !== sourceKey) {
+          throw new ValidationError("Bild-Rücksicherung wurde nicht gefunden.", 404);
+        }
+        const metadata = await stores.imageBackups.getMetadata(sourceKey);
+        if (metadata?.metadata?.dataset !== wanted) throw new ValidationError("Bild-Rücksicherung gehört nicht zu diesem Datensatz.", 403);
+        const value = await stores.imageBackups.get(sourceKey, { type: "arrayBuffer", consistency: "strong" });
+        if (!value) throw new ValidationError("Bild-Rücksicherung wurde nicht gefunden.", 404);
+        bytes = Buffer.from(value);
+        file = {
+          kind: "compression-backup",
+          sourceKey,
+          sourceRunId: runId,
+          sourceImageKey: imageKey,
+          fileName: String(metadata?.metadata?.fileName || body.fileName || imageKey),
+          contentType: String(metadata?.metadata?.contentType || "image/jpeg"),
+        };
+      } else {
+        throw new ValidationError("Ungültige Historienquelle.");
+      }
+      if (bytes.length > 50 * 1024 * 1024) {
+        throw new ValidationError("Eine Historien- oder Sicherungsdatei überschreitet die unterstützte Paketgröße.", 413);
+      }
+      return reply({ file: { ...file, bytes: bytes.length, sha256: sha256(bytes) } });
+    }
+
     if (body.action === "dataset-transfer-export-info") {
       const sourceName = normalizeName(body.name);
       const datasetName = normalizeName(body.datasetName);
