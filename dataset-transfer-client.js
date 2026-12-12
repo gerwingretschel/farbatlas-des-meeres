@@ -856,6 +856,25 @@
     return archiveInput;
   }
 
+  function addCentralImportButton() {
+    const list = q('#datasetAdminList');
+    if (!list || !list.parentNode || q('#datasetCentralImportButton')) return;
+    const wrapper = document.createElement('div');
+    wrapper.className = 'dataset-central-import';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'datasetCentralImportButton';
+    button.className = 'btn';
+    button.dataset.datasetTransfer = 'import-central';
+    button.textContent = 'Datensatz aus lokaler Sicherung importieren';
+    button.disabled = busy;
+    button.addEventListener('click', () => {
+      if (!busy) chooseImportFolder();
+    });
+    wrapper.append(button);
+    list.parentNode.insertBefore(wrapper, list);
+  }
+
   function addTransferButtons() {
     document.querySelectorAll('.dataset-admin-row').forEach((row) => {
       if (row.querySelector('[data-dataset-transfer]')) return;
@@ -894,9 +913,11 @@
   function install() {
     const style = document.createElement('style');
     style.textContent = '.dataset-admin-row{grid-template-columns:minmax(160px,1fr) repeat(4,auto)}.dataset-transfer-import-chooser{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;padding:.75rem;margin:.5rem 0;border:1px solid #c8b6dd;border-radius:.6rem;background:#fff}@media(max-width:700px){.dataset-admin-row{grid-template-columns:1fr}}';
+    style.textContent += '.dataset-central-import{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}.dataset-central-import .btn{max-width:100%;white-space:normal;text-align:center}';
     document.head.append(style);
     const list = q('#datasetAdminList');
     if (!list) return;
+    addCentralImportButton();
     new MutationObserver(addTransferButtons).observe(list, { childList: true, subtree: true });
     window.addEventListener('pagehide', bestEffortAbort);
     addTransferButtons();
