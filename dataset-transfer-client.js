@@ -224,20 +224,13 @@
 
   }
 
+  /* Originale Farbatlas-Bildnamen v2 */
   function readableImageBaseName(image, index) {
-
-    const raw = String(image?.fileName || image?.name || image?.title || '').trim();
-
-    const lastMetadataPart = raw.includes('#') ? raw.split('#').pop() : raw;
-
-    const leaf = String(lastMetadataPart || '').split(/[\/\\]/).pop();
-
-    const label = safeReadableExportName(leaf || image?.title || 'Bild ' + (index + 1), 'Bild ' + (index + 1))
-
-      .replace(/\.[^.]+$/u, '');
-
-    return String(index + 1).padStart(4, '0') + ' - ' + label;
-
+    // Das vollständige #getrennte Namensschema für Familie, Gattung, Art usw. behalten.
+    const original = String(image?.name || image?.fileName || image?.originalImportedName || '').trim();
+    const leaf = original.split(/[\/\\]/).pop();
+    if (leaf) return safeReadableExportName(leaf, 'Bild ' + (index + 1)).replace(/\.[^.]+$/u, '');
+    return safeReadableExportName(image?.title || 'Bild ' + (index + 1), 'Bild ' + (index + 1)).replace(/\.[^.]+$/u, '');
   }
 
   async function imageElementForBlob(blob) {
