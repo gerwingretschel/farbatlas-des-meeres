@@ -168,7 +168,8 @@ async function attachThumbnail(stores, entry, body) {
   if (!sourceBuffer) throw new ValidationError("Unterrichtsbild nicht gefunden.", 404);
   const sourceBytes = Buffer.from(sourceBuffer);
   const thumbnail = validateImageVariant(body, "thumbnail");
-  const thumbnailKey = reference.thumbnailKey || thumbnailKeyFor(reference.imageKey);
+  const previousThumbnailKey = reference.thumbnailKey || null;
+  const thumbnailKey = `${thumbnailKeyFor(reference.imageKey)}-${crypto.randomUUID()}`;
   await stores.images.set(thumbnailKey, thumbnail.bytes, {
     metadata: {
       dataset: datasetKey(entry.data.name),
@@ -184,26 +185,41 @@ async function attachThumbnail(stores, entry, body) {
     },
   });
 
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const fresh = attempt ? await getDatasetEntry(stores.datasets, entry.data.name) : entry;
-    if (!fresh) throw new ValidationError("Datensatz nicht gefunden.", 404);
-    const images = imageReferences(fresh).map((image) => image.imageKey === reference.imageKey ? {
-      ...image,
-      thumbnailKey,
-      thumbnailBytes: thumbnail.bytes.length,
-      thumbnailWidth: thumbnail.width,
-      thumbnailHeight: thumbnail.height,
-      teachingBytes: sourceBytes.length,
-      thumbnailSourceHash: imageSha256(sourceBytes),
-      thumbnailStale: false,
-    } : image);
-    const next = {
-      ...fresh.data,
-      payload: { ...fresh.data.payload, version: Math.max(11, Number(fresh.data.payload?.version || 0)), images },
-      updatedAt: new Date().toISOString(),
-    };
-    const saved = await stores.datasets.setJSON(datasetKey(fresh.data.name), next, { onlyIfMatch: fresh.etag });
-    if (saved.modified) return {
+  const images = imageReferences(entry).map((image) => image.imageKey === reference.imageKey ? {
+    ...image,
+    thumbnailKey,
+    thumbnailBytes: thumbnail.bytes.length,
+    thumbnailWidth: thumbnail.width,
+    thumbnailHeight: thumbnail.height,
+    teachingBytes: sourceBytes.length,
+    thumbnailSourceHash: imageSha256(sourceBytes),
+    thumbnailStale: false,
+  } : image);
+  const next = {
+    ...entry.data,
+    payload: { ...entry.data.payload, version: Math.max(11, Number(entry.data.payload?.version || 0)), images },
+    updatedAt: new Date().toISOString(),
+  };
+  let saved;
+  try {
+    saved = await stores.datasets.setJSON(datasetKey(entry.data.name), next, { onlyIfMatch: entry.etag });
+  } catch (error) {
+    await stores.images.delete(thumbnailKey).catch(() => {});
+    throw error;
+  }
+  if (!saved.modified) {
+    await stores.images.delete(thumbnailKey).catch(() => {});
+    throw new ValidationError(
+      "Der Datensatz wurde während der Vorschaubild-Erzeugung geändert. Lokale Änderungen wurden nicht überschrieben.",
+      409,
+      { conflict: true }
+    );
+  }
+  if (previousThumbnailKey && previousThumbnailKey !== thumbnailKey) {
+    await stores.images.delete(previousThumbnailKey).catch(() => {});
+  }
+  return {
+    image: {
       imageKey: reference.imageKey,
       thumbnailKey,
       thumbnailBytes: thumbnail.bytes.length,
@@ -212,9 +228,9 @@ async function attachThumbnail(stores, entry, body) {
       teachingBytes: sourceBytes.length,
       thumbnailSourceHash: imageSha256(sourceBytes),
       thumbnailStale: false,
-    };
-  }
-  throw new ValidationError("Datensatz wurde gleichzeitig geändert. Bitte die Thumbnail-Prüfung wiederholen.", 409);
+    },
+    versionTag: saved.etag,
+  };
 }
 
 async function markThumbnailStale(datasetStore, name, imageKey) {
@@ -2058,8 +2074,24 @@ export default async (req) => {
       if (!name) throw new ValidationError("Datensatzname fehlt.");
       const entry = await getDatasetEntry(stores.datasets, name);
       if (!entry) throw new ValidationError("Datensatz nicht gefunden.", 404);
+      if (!body.expectedVersionTag) {
+        throw new ValidationError(
+          "Der geladene Versionsstand fehlt. Bitte den Datensatz neu vom Server öffnen.",
+          409,
+          { conflict: true, currentVersionTag: entry.etag }
+        );
+      }
+      if (body.expectedVersionTag !== entry.etag) {
+        throw new ValidationError(
+          "Der Datensatz wurde auf dem Server zwischenzeitlich geändert. Das Vorschaubild wurde nicht zugeordnet.",
+          409,
+          { conflict: true, currentVersionTag: entry.etag }
+        );
+      }
+      const attached = await attachThumbnail(stores, entry, body);
       return reply({
-        image: await attachThumbnail(stores, entry, body),
+        image: attached.image,
+        versionTag: attached.versionTag,
         message: "Vorschaubild wurde gespeichert und dem Unterrichtsbild zugeordnet.",
       });
     }

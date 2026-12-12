@@ -1172,6 +1172,10 @@
     let work;
     try { work = JSON.parse(button.dataset.items || '[]'); } catch { work = []; }
     if (!work.length) return;
+    if (!session.versionTag) {
+      status.textContent = 'Der geladene Versionsstand fehlt. Bitte den Datensatz neu vom Server öffnen, bevor Vorschaubilder erzeugt werden.';
+      return;
+    }
     button.disabled = true;
     q('#thumbnailAdminCheck').disabled = true;
     let completed = 0;
@@ -1190,6 +1194,7 @@
         });
         const response = await api('upload-thumbnail', {
           name: session.name,
+          expectedVersionTag: session.versionTag,
           imageKey: item.imageKey,
           fileName: item.name,
           type: 'image/jpeg',
@@ -1201,6 +1206,20 @@
           thumbnailBlob: thumbnail.blob,
           thumbnailSrc: await blobToDataUrl(thumbnail.blob),
         });
+        if (!response.versionTag) {
+          throw new Error('Der Server hat keinen neuen Versionsstand bestätigt. Bitte den Datensatz neu öffnen.');
+        }
+        session.versionTag = response.versionTag;
+        session.lastServerSyncAt = new Date().toISOString();
+        if (pendingSync) {
+          pendingSync = {
+            ...pendingSync,
+            baseVersionTag: response.versionTag,
+            updatedAt: new Date().toISOString(),
+          };
+          await dbPut(SYNC_STORE, syncKey(session.name), pendingSync);
+        }
+        if (typeof scheduleDatasetCache === 'function') scheduleDatasetCache();
         completed += 1;
         q('#thumbnailAdminProgress').style.width = `${Math.round(completed / work.length * 100)}%`;
       }
