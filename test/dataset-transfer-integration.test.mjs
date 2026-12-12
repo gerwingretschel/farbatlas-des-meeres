@@ -20,6 +20,7 @@ test('admin API stages folder imports and publishes only fully verified datasets
     'dataset-transfer-import-commit-history-file',
     'dataset-transfer-import-verify-file',
     'dataset-transfer-import-finish',
+    'dataset-transfer-import-cleanup',
     'dataset-transfer-import-cleanup-file',
     'dataset-transfer-import-cleanup-finish',
   ]) assert.match(server, new RegExp(`body\\.action === ["']${action}["']`));
@@ -34,10 +35,12 @@ test('admin API stages folder imports and publishes only fully verified datasets
   assert.match(server, /const historyFiles = await datasetTransferHistory\(stores, sourceName\)/);
   assert.match(server, /historyImageTargets/);
   assert.match(server, /compressionBackupKey\(runId, imageKey\)/);
+  assert.match(server, /cleanupExpiredDatasetTransfers/);
+  assert.match(server, /expiresAt: new Date\(Date\.now\(\) \+ DATASET_TRANSFER_TTL_MS\)/);
   assert.match(server, /Datensatzname bereits vergeben\. Es wurde nichts überschrieben\./);
 });
 
-test('folder package carries dataset content, image variants and complete PDF files', () => {
+test('encrypted package carries dataset content, image variants and complete PDF files', () => {
   assert.match(client, /showDirectoryPicker\(\{ mode: 'readwrite'/);
   assert.match(client, /assets\/images\//);
   assert.match(client, /assets\/materials\//);
@@ -54,8 +57,12 @@ test('folder package carries dataset content, image variants and complete PDF fi
   assert.match(client, /history\/\$\{id\}\.json/);
   assert.match(client, /dataset-transfer-import-verify-file/);
   assert.match(client, /dataset-transfer-import-finish/);
-  assert.match(client, /dataset-transfer-import-cleanup-file/);
-  assert.match(client, /dataset-transfer-import-cleanup-finish/);
+  assert.match(client, /dataset-transfer-import-cleanup/);
+  assert.match(client, /PBKDF2-SHA-256/);
+  assert.match(client, /AES-GCM/);
+  assert.match(client, /\.farbatlas/);
+  assert.match(client, /parent\.removeEntry\(folderName, \{ recursive: true \}\)/);
+  assert.ok(client.indexOf('showDirectoryPicker') < client.indexOf('Neuer Name für die lokale Kopie'));
 });
 
 test('admin list rows gain local export and import actions and the script is shipped offline', () => {

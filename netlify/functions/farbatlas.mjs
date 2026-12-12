@@ -85,6 +85,9 @@ const STORE_BINDINGS = Object.freeze({
   transferStaging: STORES.TRANSFER_STAGING,
 });
 const SESSION_MS = 8 * 60 * 60 * 1000;
+const DATASET_TRANSFER_TTL_MS = 24 * 60 * 60 * 1000;
+const DATASET_TRANSFER_SWEEP_INTERVAL_MS = 15 * 60 * 1000;
+let lastDatasetTransferSweep = 0;
 
 const reply = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -586,6 +589,96 @@ async function readStagedFile(store, transferId, file) {
     throw new ValidationError(`Prüfsumme oder Größe der Paketdatei „${file.path}“ stimmt nicht.`, 409);
   }
   return chunks;
+}
+
+async function removeTransferredFile(stores, meta, validated, file) {
+  if (file.kind === "image") {
+    const target = meta.imageTargets?.[String(file.ownerIndex)];
+    const key = file.variant === "thumbnail" ? target?.thumbnailKey : target?.imageKey;
+    if (key) await stores.images.delete(key);
+    return;
+  }
+  if (file.kind === "pdf") {
+    const materialId = meta.materialTargets?.[file.materialId];
+    const count = Math.ceil(Number(file.bytes) / MATERIAL_RULES.chunkBytes);
+    if (materialId) {
+      for (let index = 0; index < count; index += 1) {
+        await stores.materialFiles.delete(materialFileKey(materialId, index));
+      }
+    }
+    return;
+  }
+
+  let targetStore;
+  let targetKey;
+  if (file.kind === "compression-backup") {
+    const runId = meta.historyTargets?.[file.sourceRunId];
+    const imageKey = meta.historyImageTargets?.[file.sourceImageKey];
+    if (runId && imageKey) {
+      targetStore = stores.imageBackups;
+      targetKey = compressionBackupKey(runId, imageKey);
+    }
+  } else if (file.historyType === "compression-run") {
+    const runId = meta.historyTargets?.[file.sourceRunId];
+    if (runId) {
+      targetStore = stores.imageBackups;
+      targetKey = compressionRunKey(runId);
+    }
+  } else if (file.historyType === "course-audit") {
+    targetStore = stores.audit;
+    targetKey = `audit-${datasetKey(validated.name)}-${meta.transferId}-${file.id}`;
+  } else if (file.historyType === "material-audit") {
+    targetStore = stores.materialAudit;
+    targetKey = `material-audit-${datasetKey(validated.name)}-${meta.transferId}-${file.id}`;
+  }
+  if (targetStore && targetKey) await targetStore.delete(targetKey);
+}
+
+export async function cleanupDatasetTransfer(stores, transferId, { abort = false } = {}) {
+  const normalizedTransferId = validateTransferId(transferId);
+  const metaKey = transferMetaKey(normalizedTransferId);
+  const meta = await stores.transferStaging.get(metaKey, { type: "json", consistency: "strong" });
+  if (!meta) return { cleaned: true, published: false };
+  const validated = validateDatasetTransferManifest(meta.manifest);
+  const dataset = await getDatasetEntry(stores.datasets, validated.name);
+  const published = dataset?.data?.transferId === normalizedTransferId;
+  // Never remove files that belong to a dataset already published by this transfer.
+  // Any unpublished transfer is safe to roll back, even if a client omitted abort=true.
+  const removeAdopted = !published;
+
+  for (const file of validated.files) {
+    if (removeAdopted) await removeTransferredFile(stores, meta, validated, file);
+    const count = Math.ceil(Number(file.bytes) / MATERIAL_RULES.chunkBytes);
+    for (let index = 0; index < count; index += 1) {
+      await stores.transferStaging.delete(transferChunkKey(normalizedTransferId, file.id, index));
+      if (file.kind === "pdf") {
+        await stores.transferStaging.delete(transferCommitKey(normalizedTransferId, file.id, index));
+      }
+    }
+    await stores.transferStaging.delete(transferVerifiedKey(normalizedTransferId, file.id));
+  }
+  // Delete the metadata only after every adopted/staged object was removed. If a
+  // store operation fails, the metadata remains and the next sweep retries safely.
+  await stores.transferStaging.delete(metaKey);
+  return { cleaned: true, published };
+}
+
+export async function cleanupExpiredDatasetTransfers(stores, now = Date.now()) {
+  const blobs = await listAllBlobs(stores.transferStaging, "transfer-", 100000);
+  const metaKeys = blobs.map((blob) => blob.key).filter((key) => /^transfer-[a-f0-9-]{36}-meta$/i.test(key));
+  let cleaned = 0;
+  for (const key of metaKeys) {
+    const meta = await stores.transferStaging.get(key, { type: "json", consistency: "strong" });
+    if (!meta?.transferId) continue;
+    const expiresAt = new Date(meta.expiresAt || 0).getTime();
+    const createdAt = new Date(meta.createdAt || 0).getTime();
+    const expiry = Number.isFinite(expiresAt) && expiresAt > 0 ? expiresAt : createdAt + DATASET_TRANSFER_TTL_MS;
+    if (!Number.isFinite(expiry) || expiry > now) continue;
+    await cleanupDatasetTransfer(stores, meta.transferId, { abort: true });
+    cleaned += 1;
+  }
+  lastDatasetTransferSweep = now;
+  return { cleaned, inspected: metaKeys.length };
 }
 
 
@@ -1161,6 +1254,13 @@ export default async (req) => {
 
     requireAdmin(actor);
 
+    if (
+      (body.action === "list-datasets" || body.action === "dataset-transfer-import-start")
+      && Date.now() - lastDatasetTransferSweep >= DATASET_TRANSFER_SWEEP_INTERVAL_MS
+    ) {
+      await cleanupExpiredDatasetTransfers(stores).catch((error) => console.error("DATASET_TRANSFER_SWEEP_FAILED", error));
+    }
+
     if (body.action === "dataset-transfer-export-info") {
       const sourceName = normalizeName(body.name);
       const datasetName = normalizeName(body.datasetName);
@@ -1290,6 +1390,7 @@ export default async (req) => {
         historyTargets,
         historyImageTargets,
         createdAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + DATASET_TRANSFER_TTL_MS).toISOString(),
       }, {
         onlyIfNew: true,
         metadata: { dataset: datasetKey(validated.name), transferId, kind: "dataset-transfer" },
@@ -1351,6 +1452,8 @@ export default async (req) => {
           ...(Number(original.teachingWidth) > 0 ? { width: Number(original.teachingWidth) } : {}),
           ...(Number(original.teachingHeight) > 0 ? { height: Number(original.teachingHeight) } : {}),
           importedAt: new Date().toISOString(),
+          transferId,
+          transferState: "pending",
         };
       } else {
         const source = await stores.images.get(target.imageKey, { type: "arrayBuffer" });
@@ -1370,6 +1473,8 @@ export default async (req) => {
           ...(Number(original.thumbnailWidth) > 0 ? { width: Number(original.thumbnailWidth) } : {}),
           ...(Number(original.thumbnailHeight) > 0 ? { height: Number(original.thumbnailHeight) } : {}),
           generatedAt: new Date().toISOString(),
+          transferId,
+          transferState: "pending",
         };
       }
       const existing = await stores.images.get(key, { type: "arrayBuffer", consistency: "strong" });
@@ -1424,6 +1529,8 @@ export default async (req) => {
             bytes: bytes.length,
             contentType: "application/pdf",
             sha256: String(file.sha256).toLowerCase(),
+            transferId,
+            transferState: "pending",
           },
         });
         if (saved?.modified === false) throw new ValidationError("PDF-Abschnitt konnte nicht übernommen werden.", 409);
@@ -1481,6 +1588,8 @@ export default async (req) => {
               contentType: String(file.contentType),
               fileName: String(file.fileName || imageKey),
               sha256: String(file.sha256).toLowerCase(),
+              transferId,
+              transferState: "pending",
             },
           });
           if (saved?.modified === false) throw new ValidationError("Bild-Rücksicherung konnte nicht übernommen werden.", 409);
@@ -1555,7 +1664,10 @@ export default async (req) => {
           throw new ValidationError("Eine bereits übernommene Verlaufsdatei weicht vom lokalen Paket ab.", 409);
         }
         if (!existing) {
-          const saved = await targetStore.setJSON(targetKey, value, { onlyIfNew: true });
+          const saved = await targetStore.setJSON(targetKey, value, {
+            onlyIfNew: true,
+            metadata: { transferId, transferState: "pending", dataset: wanted },
+          });
           if (saved?.modified === false) throw new ValidationError("Verlaufsdatei konnte nicht übernommen werden.", 409);
         }
       }
@@ -1586,6 +1698,12 @@ export default async (req) => {
         metadata: { transferId, fileId, kind: "dataset-transfer-verified" },
       });
       return reply({ fileId, verified: true });
+    }
+
+    if (body.action === "dataset-transfer-import-cleanup") {
+      const transferId = validateTransferId(body.transferId);
+      const result = await cleanupDatasetTransfer(stores, transferId, { abort: body.abort === true });
+      return reply(result);
     }
 
     if (body.action === "dataset-transfer-import-cleanup-file") {
