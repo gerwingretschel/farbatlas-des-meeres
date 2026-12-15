@@ -1,0 +1,13 @@
+Farbatlas Ausbaupaket 1
+Originalverzeichnis: /Volumes/Extreme SSD/farbatlas-des-meeres
+Geänderte Dateien:
+vendor/farbatlas-qr.js [neu]
+excursions-client.js [neu]
+netlify/functions/lib/excursion-utils.mjs [neu]
+netlify/functions/excursions.mjs [neu]
+vendor/QR-LICENSE.txt [neu]
+test/excursion-utils.test.mjs [neu]
+test/excursions-api.test.mjs [neu]
+index.html [Sicherung]
+farbatlas-sw.js [Sicherung]
+inject-v10.mjs [Sicherung]
