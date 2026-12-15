@@ -109,8 +109,11 @@
     await populateDatasets();
     const response = await request('excursion-list');
     state.excursions = response.excursions || [];
-    q('#excList').innerHTML = state.excursions.map(item => `<div class="exc-card"><strong>${esc(item.title)}</strong><br>${esc(item.datasetName)} · ${item.teamCount} Teams<br><button class="btn" data-open-exc="${esc(item.id)}">Teams verwalten</button></div>`).join('') || '<p>Noch keine Exkursionen.</p>';
+    renderExcursions();
     status(`${state.excursions.length} Exkursion(en).`);
+  }
+  function renderExcursions() {
+    q('#excList').innerHTML = state.excursions.map(item => `<div class="exc-card"><strong>${esc(item.title)}</strong><br>${esc(item.datasetName)} · ${item.teamCount} Teams<br><button class="btn" data-open-exc="${esc(item.id)}">Teams verwalten</button></div>`).join('') || '<p>Noch keine Exkursionen.</p>';
   }
   async function createExcursion() {
     const r = await request('excursion-create', { title: q('#excTitle').value, datasetName: q('#excDataset').value });
@@ -133,7 +136,15 @@
   }
   async function addTeam() {
     const r = await request('excursion-team-add', { excursionId: state.current.id, name: q('#excTeamName').value, members: parseMembers() });
-    await openExcursion(state.current.id);
+    const excursionId = state.current.id;
+    await openExcursion(excursionId);
+    // Teamdetails sind frisch vom Server; nur den lokalen Zähler synchronisieren.
+    // Kein zweiter Listenaufruf: Die einmalig sichtbare neue PIN bleibt erhalten.
+    const summary = state.excursions.find(item => item.id === excursionId);
+    if (summary) {
+      summary.teamCount = state.current.teamCount;
+      renderExcursions();
+    }
     q('#excTeamName').value = ''; q('#excMembers').value = '';
     showQr(r.team.id, r.pin);
     status('Team angelegt. PIN bitte sicher an die Gruppe weitergeben – sie wird nicht erneut angezeigt.');

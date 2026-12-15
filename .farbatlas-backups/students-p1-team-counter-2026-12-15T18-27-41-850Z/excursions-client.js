@@ -1,0 +1,180 @@
+/* Farbatlas Students – Ausbaupaket 1: Exkursionsräume, Teams und QR/PIN-Anmeldung */
+(() => {
+  'use strict';
+  const q = s => document.querySelector(s);
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const state = { excursions: [], current: null, teamToken: sessionStorage.getItem('farbatlasStudentTeamV1') || '' };
+  const adminToken = () => sessionStorage.getItem('farbatlasAdminTokenV09') || '';
+  const courseToken = () => sessionStorage.getItem('farbatlasCourseTokenV1') || '';
+  const managerToken = () => adminToken() || courseToken();
+  const isManager = () => Boolean(managerToken());
+  const status = (message, error = false) => { const el = q('#excStatus'); if (el) { el.textContent = message; el.style.color = error ? '#a52c2c' : '#166346'; } };
+  async function request(action, data = {}, token = managerToken()) {
+    const response = await fetch('/api/excursions', { method: 'POST', headers: {
+      'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {})
+    }, body: JSON.stringify({ action, ...data }) });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
+    return body;
+  }
+  function init() {
+    if (!q('.access-stack') || q('#excToggle')) return;
+    const joinParams = new URLSearchParams(window.location.search);
+    const isJoin = joinParams.has('excursion') && joinParams.has('team');
+    q('.access-stack').insertAdjacentHTML('afterbegin', `
+      <button id="excToggle" class="access-toggle" style="background:#0b617e">🧭 Exkursion &amp; Teams</button>
+      <section id="excPanel" class="access-panel hidden"><div class="access-card">
+        <button id="excClose" class="btn">✕ Zuklappen</button><h3>Exkursionsverwaltung</h3>
+        <p>Referenzatlas und Team-Arbeitsräume bleiben getrennt. Paket 1 verwaltet nur den Teamzugang.</p>
+        <div id="excManager" hidden>
+          <h4>Neuen Exkursionsraum anlegen</h4>
+          <label class="exc-label">Exkursionsname <input id="excTitle" maxlength="80" placeholder="z. B. Meeresexkursion Pula"></label>
+          <label class="exc-label">Vorhandener Referenzdatensatz <select id="excDataset"></select></label>
+          <button id="excCreate" class="btn primary">Exkursion anlegen</button>
+          <button id="excRefresh" class="btn">Exkursionen laden</button>
+          <div id="excList" class="exc-grid"></div>
+          <div id="excDetail" hidden>
+            <h4 id="excDetailTitle"></h4>
+            <label class="exc-label">Kurzer Teamname <input id="excTeamName" maxlength="24" placeholder="z. B. Seesterne"></label>
+            <label class="exc-label">Mitglieder (eine Zeile: Vorname, Nachnamensinitiale) <textarea id="excMembers" rows="3" placeholder="Mia, K\nJonas, S"></textarea></label>
+            <button id="excAddTeam" class="btn primary">Team mit 6-stelliger PIN anlegen</button>
+            <div id="excTeams" class="exc-grid"></div>
+          </div>
+        </div>
+        <div id="excJoin">
+          <h4>Als Schülerteam anmelden</h4>
+          <div id="excJoinContext"></div>
+          <label class="exc-label">Exkursionskennung <input id="excJoinId" maxlength="12" autocomplete="off"></label>
+          <label class="exc-label">Teamkennung <input id="excJoinTeam" maxlength="12" autocomplete="off"></label>
+          <label class="exc-label">Team-PIN (6 Ziffern) <input id="excJoinPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+          <button id="excLogin" class="btn primary">Team anmelden</button>
+          <button id="excLogout" class="btn">Team abmelden</button>
+          <div id="excTeamSession"></div>
+        </div>
+        <div id="excStatus" role="status" aria-live="polite"></div>
+      </div></section>
+    `);
+    const style = document.createElement('style');
+    style.textContent = '.exc-label{display:block;font-weight:650;margin:9px 0}.exc-label input,.exc-label textarea,.exc-label select{display:block;width:100%;padding:10px;margin-top:4px;border:1px solid #a9cbd0;border-radius:8px;background:white}.exc-grid{display:grid;gap:9px;margin:12px 0}.exc-card{border:1px solid #b4d7dc;padding:12px;border-radius:11px;background:#f5fbfc;overflow-wrap:anywhere}.exc-card button{margin:5px 6px 0 0}.exc-code{display:grid;justify-content:center;gap:10px;margin-top:12px;text-align:center}.exc-code svg{max-width:100%;height:auto}.exc-link{overflow-wrap:anywhere}';
+    document.head.appendChild(style);
+    q('#excToggle').onclick = () => open(true);
+    q('#excClose').onclick = () => open(false);
+    q('#excRefresh').onclick = () => safe(loadList);
+    q('#excCreate').onclick = () => safe(createExcursion);
+    q('#excAddTeam').onclick = () => safe(addTeam);
+    q('#excLogin').onclick = () => safe(login);
+    q('#excLogout').onclick = () => { state.teamToken=''; sessionStorage.removeItem('farbatlasStudentTeamV1'); status('Team abgemeldet.'); renderSession(); };
+    q('#excList').onclick = event => {
+      const button = event.target.closest('[data-open-exc]');
+      if (button) safe(() => openExcursion(button.dataset.openExc));
+    };
+    q('#excTeams').onclick = event => {
+      const qr = event.target.closest('[data-qr-team]');
+      if (qr) showQr(qr.dataset.qrTeam);
+      const reset = event.target.closest('[data-reset-team]');
+      if (reset && window.confirm('PIN neu erstellen? Der bisherige PIN und alle bestehenden Team-Sitzungen werden ungültig.')) safe(() => resetPin(reset.dataset.resetTeam));
+    };
+    q('#excJoinId').value = joinParams.get('excursion') || '';
+    q('#excJoinTeam').value = joinParams.get('team') || '';
+    if (isJoin) {
+      open(true);
+      safe(async () => { const r = await request('excursion-join-info', { excursionId: q('#excJoinId').value, teamId: q('#excJoinTeam').value }, '');
+        q('#excJoinContext').textContent = `${r.title} – Team ${r.teamName}`; });
+    }
+    if (isManager()) safe(loadList);
+    if (state.teamToken) safe(restoreSession);
+  }
+  function open(show) {
+    q('#excPanel').classList.toggle('hidden', !show);
+    q('#excManager').hidden = !isManager();
+    if (show && isManager()) safe(loadList);
+  }
+  function safe(fn) { Promise.resolve().then(fn).catch(error => status(error.message || String(error), true)); }
+  async function populateDatasets() {
+    const select = q('#excDataset'); select.replaceChildren();
+    let datasets = [];
+    if (adminToken()) {
+      const response = await fetch('/api/farbatlas', { method:'POST', headers:{'content-type':'application/json', authorization:'Bearer '+adminToken()}, body:JSON.stringify({action:'list-datasets'}) });
+      if (!response.ok) throw new Error('Datensatzliste nicht verfügbar.');
+      datasets = (await response.json()).datasets || [];
+    } else {
+      const profile = JSON.parse(sessionStorage.getItem('farbatlasCourseProfileV1') || 'null');
+      datasets = (profile?.datasets || []).map(name => ({ name }));
+    }
+    datasets.forEach(item => { const option = document.createElement('option'); option.value = item.name; option.textContent = item.name; select.appendChild(option); });
+  }
+  async function loadList() {
+    if (!isManager()) { q('#excManager').hidden = true; return; }
+    q('#excManager').hidden = false;
+    await populateDatasets();
+    const response = await request('excursion-list');
+    state.excursions = response.excursions || [];
+    q('#excList').innerHTML = state.excursions.map(item => `<div class="exc-card"><strong>${esc(item.title)}</strong><br>${esc(item.datasetName)} · ${item.teamCount} Teams<br><button class="btn" data-open-exc="${esc(item.id)}">Teams verwalten</button></div>`).join('') || '<p>Noch keine Exkursionen.</p>';
+    status(`${state.excursions.length} Exkursion(en).`);
+  }
+  async function createExcursion() {
+    const r = await request('excursion-create', { title: q('#excTitle').value, datasetName: q('#excDataset').value });
+    await loadList(); await openExcursion(r.excursion.id);
+    status('Exkursion wurde angelegt.');
+  }
+  async function openExcursion(id) {
+    const response = await request('excursion-get', { excursionId: id });
+    state.current = response.excursion;
+    q('#excDetail').hidden = false;
+    q('#excDetailTitle').textContent = state.current.title + ' – Teams';
+    renderTeams();
+  }
+  function parseMembers() {
+    return q('#excMembers').value.split('\n').map(row => row.trim()).filter(Boolean).map(line => {
+      const parts = line.split(/[;,]/).map(v => v.trim());
+      if (parts.length !== 2) throw new Error('Mitglieder als „Vorname, Anfangsbuchstabe“ zeilenweise eingeben.');
+      return { firstName: parts[0], lastInitial: parts[1].replace(/\.$/, '') };
+    });
+  }
+  async function addTeam() {
+    const r = await request('excursion-team-add', { excursionId: state.current.id, name: q('#excTeamName').value, members: parseMembers() });
+    await openExcursion(state.current.id);
+    q('#excTeamName').value = ''; q('#excMembers').value = '';
+    showQr(r.team.id, r.pin);
+    status('Team angelegt. PIN bitte sicher an die Gruppe weitergeben – sie wird nicht erneut angezeigt.');
+  }
+  function renderTeams() {
+    q('#excTeams').innerHTML = state.current.teams.map(team => `<div class="exc-card"><strong>${esc(team.name)}</strong> (${team.members.length} Mitglieder)<br>${team.members.map(m=>`${esc(m.firstName)} ${esc(m.lastInitial)}.`).join(', ')}<br><button class="btn" data-qr-team="${esc(team.id)}">QR-Code</button><button class="btn" data-reset-team="${esc(team.id)}">PIN neu vergeben</button><div id="excQr-${esc(team.id)}"></div></div>`).join('') || '<p>Noch keine Teams.</p>';
+  }
+  function showQr(teamId, pin = '') {
+    const element = document.getElementById('excQr-'+teamId);
+    if (!element) return;
+    const url = new URL(window.location.pathname, window.location.origin);
+    url.searchParams.set('excursion', state.current.id);
+    url.searchParams.set('team', teamId);
+    element.replaceChildren();
+    const container = document.createElement('div'); container.className = 'exc-code';
+    const graphic = document.createElement('div');
+    graphic.innerHTML = window.FarbatlasQrSvg(url.toString());
+    container.appendChild(graphic);
+    const link = document.createElement('a'); link.className = 'exc-link'; link.href = url.toString(); link.textContent = 'Team-Anmeldelink öffnen / kopieren';
+    container.appendChild(link);
+    if (pin) { const p = document.createElement('strong'); p.textContent = 'Neue Team-PIN: '+pin+' (nur jetzt sichtbar)'; container.appendChild(p); }
+    else { const note = document.createElement('small'); note.textContent = 'PIN getrennt mitteilen. Falls vergessen: PIN neu vergeben.'; container.appendChild(note); }
+    element.appendChild(container);
+  }
+  async function resetPin(teamId) {
+    const result = await request('excursion-team-reset-pin', { excursionId: state.current.id, teamId });
+    await openExcursion(state.current.id);
+    showQr(teamId, result.pin);
+    status('Neue PIN erstellt; alte PIN und Team-Sitzungen ungültig.');
+  }
+  async function login() {
+    const r = await request('excursion-team-login', { excursionId:q('#excJoinId').value, teamId:q('#excJoinTeam').value, pin:q('#excJoinPin').value }, '');
+    state.teamToken = r.token;
+    sessionStorage.setItem('farbatlasStudentTeamV1', r.token);
+    q('#excJoinPin').value='';
+    renderSession(r);
+    status('Teamzugang aktiv. Beobachtungen und Uploads folgen mit Ausbaupaket 2.');
+  }
+  async function restoreSession() { const r = await request('excursion-team-session', {}, state.teamToken); renderSession(r); }
+  function renderSession(r = null) {
+    q('#excTeamSession').textContent = state.teamToken && r ? `Angemeldet: ${r.team.name} · ${r.excursion.title}` : 'Kein Team angemeldet.';
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once:true}); else init();
+})();
