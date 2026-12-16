@@ -482,7 +482,6 @@
     document.head.appendChild(style);
     anchor.insertAdjacentHTML('afterend', `<button id="imageCompressionToggle" class="image-compression-toggle">🗜️ Bilder prüfen, komprimieren &amp; wiederherstellen</button>
       <section id="imageCompressionPanel" class="image-compression-panel hidden">
-        <div class="collapse-row"><button id="imageCompressionClose" class="btn">✕ Zuklappen</button></div>
         <h3>Geladene Bilderdatenbank sicher optimieren</h3>
         <div class="image-compression-rules"><b>Verbindliche Regeln:</b> JPEG · höchstens 400 KB · längste Kante höchstens 1.600 Pixel · keine Vergrößerung. Bereits passende Bilder bleiben unverändert. Vor jedem Austausch wird das aktuelle Serverbild gesichert.</div>
         <div class="image-compression-actions"><button id="imageCompressionAnalyze" class="btn primary">Alle Bilder prüfen &amp; Vorschau</button><button id="imageCompressionStart" class="btn good" disabled>Alle vorgeschlagenen Bilder sicher komprimieren</button><button id="imageCompressionStop" class="btn bad hidden">Nach aktuellem Bild anhalten</button></div>
@@ -497,7 +496,6 @@
       el('#imageCompressionPanel').classList.toggle('hidden');
       if (!el('#imageCompressionPanel').classList.contains('hidden')) loadRuns();
     };
-    el('#imageCompressionClose').onclick = () => el('#imageCompressionPanel').classList.add('hidden');
     el('#imageCompressionAnalyze').onclick = analyze;
     el('#imageCompressionStart').onclick = compressAll;
     el('#imageCompressionStop').onclick = () => { state.stop = true; el('#imageCompressionStop').disabled = true; };

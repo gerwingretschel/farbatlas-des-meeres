@@ -1248,6 +1248,9 @@
         <div class="farbatlas-offline-help"><b>Eigene Fotos ohne Internet</b><p>Neue Fotos werden auf diesem Gerät sofort als Unterrichtsbild und Vorschaubild vorbereitet. Sie sind noch nicht Teil der gemeinsamen Bibliothek. Sobald wieder Internet verfügbar ist, öffne denselben Datensatz und speichere ihn. Schließe die App erst nach der Erfolgsmeldung.</p></div>
       </details><div id="offlinePendingNotice" class="farbatlas-pending hidden"></div><div id="thumbnailLoadNotice" class="thumbnail-load-notice hidden" role="status" aria-live="polite"></div>
     </section>`);
+    const accessStack = q('.access-stack');
+    const speedPanel = q('#farbatlasSpeedPanel');
+    if (accessStack && speedPanel) accessStack.append(speedPanel);
     q('#dataSaverCheckbox').onchange = (event) => {
       dataSaver = Boolean(event.target.checked);
       localStorage.setItem(DATA_SAVER_KEY, dataSaver ? '1' : '0');
@@ -1259,9 +1262,8 @@
 
     const adminAnchor = q('#imageCompressionPanel') || q('#datasetAdminPanel');
     if (adminAnchor) adminAnchor.insertAdjacentHTML('afterend', `<button id="thumbnailAdminToggle" class="thumbnail-admin-toggle admin-only">🖼️ Vorschaubilder prüfen &amp; erzeugen</button>
-      <section id="thumbnailAdminPanel" class="thumbnail-admin-panel hidden admin-only"><div class="collapse-row"><button id="thumbnailAdminClose" class="btn">✕ Zuklappen</button></div><h3>Vorschaubild-Verwaltung</h3><p>Die Prüfung vergleicht jedes Vorschaubild mit dem zugehörigen Unterrichtsbild. Unterrichtsbilder werden dabei weder ersetzt noch gelöscht.</p><div id="thumbnailAdminMetrics" class="thumbnail-admin-metrics"></div><div class="farbatlas-speed-actions"><button id="thumbnailAdminCheck" class="btn primary">Bibliothek prüfen</button><button id="thumbnailAdminGenerate" class="btn good" disabled>Fehlende oder veraltete Vorschaubilder erzeugen</button></div><div class="farbatlas-track"><div id="thumbnailAdminProgress"></div></div><div id="thumbnailAdminStatus" class="offline-library-status">Noch keine Prüfung durchgeführt.</div></section>`);
+      <section id="thumbnailAdminPanel" class="thumbnail-admin-panel hidden admin-only"><h3>Vorschaubild-Verwaltung</h3><p>Die Prüfung vergleicht jedes Vorschaubild mit dem zugehörigen Unterrichtsbild. Unterrichtsbilder werden dabei weder ersetzt noch gelöscht.</p><div id="thumbnailAdminMetrics" class="thumbnail-admin-metrics"></div><div class="farbatlas-speed-actions"><button id="thumbnailAdminCheck" class="btn primary">Bibliothek prüfen</button><button id="thumbnailAdminGenerate" class="btn good" disabled>Fehlende oder veraltete Vorschaubilder erzeugen</button></div><div class="farbatlas-track"><div id="thumbnailAdminProgress"></div></div><div id="thumbnailAdminStatus" class="offline-library-status">Noch keine Prüfung durchgeführt.</div></section>`);
     q('#thumbnailAdminToggle').onclick = () => q('#thumbnailAdminPanel').classList.toggle('hidden');
-    q('#thumbnailAdminClose').onclick = () => q('#thumbnailAdminPanel').classList.add('hidden');
     q('#thumbnailAdminCheck').onclick = thumbnailAdminStatus;
     q('#thumbnailAdminGenerate').onclick = generateThumbnails;
 

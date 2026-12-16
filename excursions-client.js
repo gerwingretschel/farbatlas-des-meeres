@@ -24,7 +24,7 @@
     q('.access-stack').insertAdjacentHTML('afterbegin', `
       <button id="excToggle" class="access-toggle" style="background:#0b617e">🧭 Exkursion &amp; Teams</button>
       <section id="excPanel" class="access-panel hidden"><div class="access-card">
-        <button id="excClose" class="btn">✕ Zuklappen</button><h3>Exkursionsverwaltung</h3>
+        <h3>Exkursionsverwaltung</h3>
         <p>Referenzatlas und Team-Arbeitsräume bleiben getrennt. Paket 1 verwaltet nur den Teamzugang.</p>
         <div id="excManager" hidden>
           <h4>Neuen Exkursionsraum anlegen</h4>
@@ -57,8 +57,7 @@
     const style = document.createElement('style');
     style.textContent = '.exc-label{display:block;font-weight:650;margin:9px 0}.exc-label input,.exc-label textarea,.exc-label select{display:block;width:100%;padding:10px;margin-top:4px;border:1px solid #a9cbd0;border-radius:8px;background:white}.exc-grid{display:grid;gap:9px;margin:12px 0}.exc-card{border:1px solid #b4d7dc;padding:12px;border-radius:11px;background:#f5fbfc;overflow-wrap:anywhere}.exc-card button{margin:5px 6px 0 0}.exc-code{display:grid;justify-content:center;gap:10px;margin-top:12px;text-align:center}.exc-code svg{max-width:100%;height:auto}.exc-link{overflow-wrap:anywhere}.exc-delete-dialog{max-width:min(36rem,calc(100% - 2rem));border:1px solid #a9cbd0;border-radius:12px;padding:20px}.exc-delete-dialog::backdrop{background:#102d38a8}.exc-delete-dialog form{display:grid;gap:12px}.exc-delete-dialog [data-delete-error]{color:#a52c2c;min-height:1.2em}.exc-delete-dialog button{padding:10px 14px}';
     document.head.appendChild(style);
-    q('#excToggle').onclick = () => open(true);
-    q('#excClose').onclick = () => open(false);
+    q('#excToggle').onclick = () => open(q('#excPanel').classList.contains('hidden'));
     q('#excRefresh').onclick = () => safe(loadList);
     q('#excCreate').onclick = event => safe(createExcursion, event.currentTarget);
     q('#excAddTeam').onclick = () => safe(addTeam);

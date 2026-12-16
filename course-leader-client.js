@@ -110,7 +110,6 @@
       <button id="courseToggle" class="access-toggle course-toggle">🎓 Kursleiter Login</button>
       <section id="coursePanel" class="access-panel hidden">
         <div class="access-card">
-          <div class="collapse-row"><button id="closeCoursePanel" class="btn">✕ Zuklappen</button></div>
           <div id="courseLoginView">
             <input id="courseUsername" autocomplete="username" placeholder="Benutzername">
             <input id="coursePassword" type="password" autocomplete="current-password" placeholder="Passwort">
@@ -133,8 +132,7 @@
         </div>
       </section>
     `);
-    $c('#courseToggle').onclick = () => toggleCoursePanel(true);
-    $c('#closeCoursePanel').onclick = () => toggleCoursePanel(false);
+    $c('#courseToggle').onclick = () => toggleCoursePanel($c('#coursePanel').classList.contains('hidden'));
     $c('#courseLoginBtn').onclick = loginCourseLeader;
     $c('#courseOpenDataset').onclick = openCourseDataset;
     $c('#courseSave').onclick = saveCourseChanges;
@@ -151,7 +149,6 @@
     host.insertAdjacentHTML('beforeend', `
       <button id="courseAdminToggle" class="dataset-admin-toggle" style="background:#4b7f52">🎓 Kursleiterkonten &amp; Änderungsprotokoll</button>
       <section id="courseAdminPanel" class="course-admin hidden">
-        <div class="collapse-row"><button id="closeCourseAdminPanel" class="btn">✕ Zuklappen</button></div>
         <div class="dataset-actions">
           <button id="newCourseLeader" class="btn primary">Kursleiter anlegen</button>
           <button id="refreshCourseLeaders" class="btn">Liste aktualisieren</button>
@@ -162,10 +159,11 @@
       </section>
     `);
     $c('#courseAdminToggle').onclick = async () => {
-      $c('#courseAdminPanel').classList.remove('hidden');
-      await loadCourseAdminData();
+      const panel = $c('#courseAdminPanel');
+      const show = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !show);
+      if (show) await loadCourseAdminData();
     };
-    $c('#closeCourseAdminPanel').onclick = () => $c('#courseAdminPanel').classList.add('hidden');
     $c('#newCourseLeader').onclick = () => openCourseLeaderForm(null);
     $c('#refreshCourseLeaders').onclick = loadCourseAdminData;
     $c('#showAudit').onclick = showAdminAudit;
