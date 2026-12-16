@@ -70,8 +70,12 @@ test('Multiple determinations are saved locally and each scoped entry can be edi
  assert.match(queue,/setTaxonomy\(row\.taxonomy\)/);
  assert.match(src,/Auf diesem Gerät gespeicherte Bestimmungen/);
 });
-test('Reference viewer omits offline-cache buttons but keeps taxonomy transfer',()=>{
- assert.doesNotMatch(src,/studentShowReference|studentCacheAll|Dieses Referenzbild offline merken|Alle kleinen Referenzbilder offline vorbereiten/);
+test('Reference viewer has one control to cache all preview images for offline use',()=>{
+ assert.match(src,/id="studentCacheReferences"/);
+ assert.match(src,/async function cacheAllReferences\(\)/);
+ assert.match(src,/await put\(REF,cacheKey,blob\)/);
+ assert.match(src,/state\.references\.filter\(ref=>ref\.hasThumbnail\)/);
+ assert.doesNotMatch(src,/Dieses Referenzbild offline merken|studentCacheCurrent/);
  assert.match(src,/id="studentCopyReference"/);
 });
 test('Synchronization reports per-entry progress and retains successful local entries',()=>{

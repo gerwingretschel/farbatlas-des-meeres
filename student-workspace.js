@@ -4,7 +4,7 @@
   const $ = s => document.querySelector(s);
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const token=()=>sessionStorage.getItem('farbatlasStudentTeamV1')||'';
-  const state={identity:null,items:[],references:[],selected:-1,busy:false,urls:new Set(),scope:'',referenceIndex:0,currentReference:null,referenceLoadId:0,referenceObjectUrl:'',draftPhoto:null};
+  const state={identity:null,items:[],references:[],selected:-1,busy:false,referenceCacheBusy:false,urls:new Set(),scope:'',referenceIndex:0,currentReference:null,referenceLoadId:0,referenceObjectUrl:'',draftPhoto:null};
   const key=()=>state.scope;
   const id=()=>crypto.randomUUID();
   function openDb() { return new Promise((resolve,reject)=>{
@@ -178,6 +178,11 @@
     select.disabled=!groups.length;
     if(groups.includes(previousGroup))select.value=previousGroup;
     else if(groups.length)select.value=groups[0];
+    const available=state.references.filter(ref=>ref.hasThumbnail).length;
+    $('#studentCacheReferences').disabled=!available||state.referenceCacheBusy;
+    $('#studentReferenceCacheStatus').textContent=available
+      ? `${available} Referenzvorschau(en) können offline geladen werden.`
+      : 'Keine Referenzvorschaubilder verfügbar.';
     $('#studentRefCount').textContent=`${state.references.length} Referenzbilder vorbereitet`;
     $('#studentReferenceSearch').value='';
     state.referenceIndex=0;
@@ -186,8 +191,36 @@
   async function getReferenceBlob(ref){
     const cacheKey=`${key()}:image:${ref.index}:${ref.tag}`;
     let blob=await get(REF,cacheKey);
-    if(!blob){const response=await request('student-reference-image',{index:ref.index});blob=decode(response.data);}
+    if(!blob){const response=await request('student-reference-image',{index:ref.index});blob=decode(response.data);await put(REF,cacheKey,blob);}
     return blob;
+  }
+  async function cacheAllReferences(){
+    if(state.referenceCacheBusy)return;
+    if(!state.references.length)throw new Error('Bitte zuerst „Referenzen vorbereiten“ auswählen.');
+    const references=state.references.filter(ref=>ref.hasThumbnail);
+    if(!references.length)throw new Error('Für diesen Datensatz sind keine Referenzvorschaubilder verfügbar.');
+    state.referenceCacheBusy=true;
+    $('#studentCacheReferences').disabled=true;
+    let completed=0,failed=0,attempted=0,firstError='';
+    try{
+      for(const ref of references){
+        attempted++;
+        try{await getReferenceBlob(ref);completed++;}
+        catch(error){
+          failed++;firstError ||= error.message;
+          if(error.status===401||error.status===403||!navigator.onLine||error.name==='QuotaExceededError'||error instanceof TypeError)break;
+        }
+        $('#studentReferenceCacheStatus').textContent=`Offline-Vorschauen: ${completed} von ${references.length} bereit · ${failed} fehlgeschlagen`;
+      }
+      const missing=state.references.length-references.length,unattempted=references.length-attempted;
+      const details=[missing?`${missing} ohne Vorschaubild`: '',unattempted?`${unattempted} nicht versucht`: '',failed?`Fehler: ${firstError}`:''].filter(Boolean).join(' · ');
+      const summary=`${completed} von ${references.length} Referenzvorschaubildern offline verfügbar${details?` · ${details}`:''}.`;
+      $('#studentReferenceCacheStatus').textContent=summary;
+      status(summary,Boolean(details));
+    }finally{
+      state.referenceCacheBusy=false;
+      $('#studentCacheReferences').disabled=!state.references.some(ref=>ref.hasThumbnail);
+    }
   }
   function setReferenceImage(blob,requestId){
     if(requestId!==state.referenceLoadId)return;
@@ -273,7 +306,7 @@
           <p id="studentReferenceEmpty" class="student-reference-empty" hidden></p>
         </div>
       </div>
-      <div class="student-reference-tools"><button class="btn" id="studentLoadReferences">Referenzen vorbereiten</button>
+      <div class="student-reference-tools"><button class="btn" id="studentLoadReferences">Referenzen vorbereiten</button><button class="btn" id="studentCacheReferences" disabled>Alle Referenzvorschaubilder offline laden</button><small id="studentReferenceCacheStatus" role="status" aria-live="polite">Zuerst Referenzen vorbereiten.</small>
         <label>Organismengruppe <select id="studentReferenceGroup" aria-label="Organismengruppe für Referenzbilder" disabled></select></label>
         <label>Referenzsuche <input id="studentReferenceSearch" type="search" placeholder="Name, Gattung, Familie oder Gruppe"></label>
         <div class="student-row"><button class="btn" id="studentCopyReference" disabled>Bestimmung übernehmen</button></div>
@@ -285,7 +318,7 @@
     $('.access-stack').prepend(panel);$('.access-stack').prepend(button);
     button.onclick=()=>{const show=panel.classList.contains('hidden');panel.classList.toggle('hidden',!show);if(show)safe(refreshIdentity);};$('#studentCheck').onclick=()=>safe(refreshIdentity);
     $('#studentLoadMy').onclick=()=>safe(loadMyObservations);
-    $('#studentSave').onclick=()=>safe(save);$('#studentSync').onclick=()=>safe(synchronize);$('#studentLoadReferences').onclick=()=>safe(loadReferences);$('#studentCopyReference').onclick=()=>safe(copyReferenceTaxonomy);
+    $('#studentSave').onclick=()=>safe(save);$('#studentSync').onclick=()=>safe(synchronize);$('#studentLoadReferences').onclick=()=>safe(loadReferences);$('#studentCacheReferences').onclick=()=>safe(cacheAllReferences);$('#studentCopyReference').onclick=()=>safe(copyReferenceTaxonomy);
     $('#studentReferenceGroup').onchange=()=>{state.referenceIndex=0;renderReferenceCarousel();};
     $('#studentReferenceSearch').oninput=()=>{state.referenceIndex=0;renderReferenceCarousel();};
     $('#studentReferencePrevious').onclick=()=>moveReference(-1);$('#studentReferenceNext').onclick=()=>moveReference(1);
