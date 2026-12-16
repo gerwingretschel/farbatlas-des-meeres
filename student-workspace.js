@@ -175,10 +175,10 @@
     state.referenceIndex=0;
     renderReferenceCarousel();
   }
-  async function getReferenceBlob(ref,saveOffline=false){
+  async function getReferenceBlob(ref){
     const cacheKey=`${key()}:image:${ref.index}:${ref.tag}`;
     let blob=await get(REF,cacheKey);
-    if(!blob){const response=await request('student-reference-image',{index:ref.index});blob=decode(response.data);if(saveOffline)await put(REF,cacheKey,blob);}
+    if(!blob){const response=await request('student-reference-image',{index:ref.index});blob=decode(response.data);}
     return blob;
   }
   function setReferenceImage(blob,requestId){
@@ -200,7 +200,6 @@
       image.removeAttribute('src');
       $('#studentReferenceCaption').textContent='';
       $('#studentReferencePosition').textContent='';
-      $('#studentShowReference').disabled=true;
       $('#studentCopyReference').disabled=true;
       previous.disabled=next.disabled=true;
       frame.hidden=true;
@@ -218,7 +217,6 @@
     $('#studentReferenceCaption').textContent=referenceTitle(ref);
     $('#studentReferencePosition').textContent=`${state.referenceIndex+1} von ${items.length}${norm($('#studentReferenceSearch').value.trim())?' · Suchauswahl':' · '+record.group}`;
     previous.disabled=next.disabled=items.length<2;
-    $('#studentShowReference').disabled=false;
     $('#studentCopyReference').disabled=!filenameTaxonomy(ref);
     getReferenceBlob(ref).then(blob=>setReferenceImage(blob,loadId)).catch(error=>{
       if(loadId===state.referenceLoadId)status(`Referenzbild konnte nicht geladen werden: ${error.message}`,true);
@@ -232,23 +230,7 @@
   }
   async function loadReferences(){
     await refreshIdentity();const result=await request('student-reference-list');
-    await put(REF,key(),result.references);state.references=result.references;renderReferences();status('Referenztaxonomie offline gespeichert. Für Offlinebilder gewünschte Vergleichsfotos einzeln vorbereiten.');
-  }
-  async function cacheAllReferences(){
-    if(!state.references.length)await loadReferences();
-    let ready=0,failed=0;
-    for(const r of state.references){
-      const k=`${key()}:image:${r.index}:${r.tag}`;
-      if(await get(REF,k)){ready++;continue;}
-      try{
-        const response=await request('student-reference-image',{index:r.index});
-        await put(REF,k,decode(response.data));ready++;
-      }catch(error){failed++;status(`Offlinebilder: ${ready} vorbereitet, ${failed} fehlgeschlagen · ${error.message}`,true);
-        if(!navigator.onLine)break;
-      }
-      if(ready%10===0)status(`Offlinebilder: ${ready} von ${state.references.length} gespeichert …`);
-    }
-    status(`Offline-Vorbereitung: ${ready}/${state.references.length} Bilder lokal gespeichert; ${failed} fehlgeschlagen.`,Boolean(failed));
+    await put(REF,key(),result.references);state.references=result.references;renderReferences();status('Referenzliste auf diesem Gerät gespeichert.');
   }
   async function loadMyObservations(){
     await refreshIdentity();
@@ -259,15 +241,6 @@
       await put(STORE,item.id,{...item,scope:key(),blob:decode(result.data),status:'synchronisiert',error:''});added++;
     }
     await renderQueue();status(`${added} Teambeobachtung(en) zusätzlich lokal übernommen.`);
-  }
-  async function showReference(){
-    const ref=state.currentReference;
-    if(!ref)throw new Error('Referenzbild auswählen.');
-    const loadId=state.referenceLoadId;
-    const blob=await getReferenceBlob(ref,true);
-    if(ref!==state.currentReference)return;
-    setReferenceImage(blob,loadId);
-    status(`„${referenceTitle(ref)}“ wurde für die Offline-Nutzung vorgemerkt.`);
   }
   function copyReferenceTaxonomy(){
     const ref=state.currentReference,t=ref&&filenameTaxonomy(ref);
@@ -295,7 +268,7 @@
       <div class="student-reference-tools"><button class="btn" id="studentLoadReferences">Referenzen vorbereiten</button>
         <label>Organismengruppe <select id="studentReferenceGroup" aria-label="Organismengruppe für Referenzbilder" disabled></select></label>
         <label>Referenzsuche <input id="studentReferenceSearch" type="search" placeholder="Name, Gattung, Familie oder Gruppe"></label>
-        <div class="student-row"><button class="btn" id="studentShowReference" disabled>Dieses Referenzbild offline merken</button><button class="btn" id="studentCacheAll">Alle kleinen Referenzbilder offline vorbereiten</button><button class="btn" id="studentCopyReference" disabled>Bestimmung übernehmen</button></div>
+        <div class="student-row"><button class="btn" id="studentCopyReference" disabled>Bestimmung übernehmen</button></div>
         <small id="studentRefCount">Noch keine Referenzen vorbereitet</small>
       </div>
       <div class="student-fields"><label>Stufe <select id="studentLevel"><option value="unbestimmt">Unbestimmt</option><option value="gruppe">Gruppe</option><option value="familie">Familie</option><option value="gattung">Gattung</option><option value="art">Art</option></select></label><label>Gruppe <input id="studentGroup" maxlength="100"></label><label>Familie <input id="studentFamily" maxlength="100"></label><label>Gattung <input id="studentGenus" maxlength="100"></label><label>Art <input id="studentSpecies" maxlength="100"></label><label>Deutscher Name <input id="studentDe" maxlength="100"></label><label>Englischer Name <input id="studentEn" maxlength="100"></label><label>Sicherheit <select id="studentConfidence"><option value="unsicher">Unsicher</option><option value="wahrscheinlich">Wahrscheinlich</option><option value="sicher">Sicher</option></select></label></div><label>Beobachtungsnotiz <textarea id="studentNote" maxlength="500" rows="2"></textarea></label>
@@ -303,8 +276,8 @@
     const style=document.createElement('style');style.textContent='.student-workspace{display:grid;gap:10px;min-width:0;max-width:100%}.student-workspace label{display:grid;gap:4px}.student-workspace input,.student-workspace textarea,.student-workspace select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:9px;border:1px solid #a4ced2;border-radius:8px}.student-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0;max-width:100%}.student-compare figure{margin:0;min-width:0}.student-compare img{width:100%;min-width:0;height:220px;object-fit:contain;background:#e4f0f2}.student-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0;max-width:100%}.student-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;min-width:0;max-width:100%}.student-card{display:grid;grid-template-columns:100px 1fr;gap:12px;border:1px solid #a4ced2;border-radius:10px;padding:10px;margin:8px 0}.student-card img{width:100px;height:100px;object-fit:contain}.student-row>*{box-sizing:border-box;min-width:0;max-width:100%}.student-row select{flex:1 1 100%;width:100%}.student-row button{white-space:normal;overflow-wrap:anywhere}.student-reference-tools{display:grid;gap:8px;min-width:0;max-width:100%}.student-reference-carousel{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;gap:8px;align-items:center;min-width:0;max-width:100%;touch-action:pan-y}.student-reference-carousel figure{min-width:0;margin:0;text-align:center}.student-reference-carousel img{width:100%;height:auto;max-height:min(45vh,360px);min-height:0;object-fit:contain;border-radius:8px}.student-reference-carousel figcaption{font-weight:650;overflow-wrap:anywhere}.student-reference-carousel small{display:block;color:#56727a}.student-reference-carousel button{min-width:42px;min-height:44px}.student-reference-empty{grid-column:1/-1;text-align:center;padding:12px;color:#56727a}@media(max-width:520px){.student-compare,.student-fields{grid-template-columns:minmax(0,1fr)}}';style.textContent+='.student-compare>figure img{height:min(45vh,360px);min-height:180px}@media(max-width:520px) and (orientation:landscape){.student-compare{grid-template-columns:repeat(2,minmax(0,1fr))}}';document.head.append(style);
     $('.access-stack').prepend(panel);$('.access-stack').prepend(button);
     button.onclick=()=>{panel.classList.remove('hidden');safe(refreshIdentity);};$('#studentClose').onclick=()=>panel.classList.add('hidden');$('#studentCheck').onclick=()=>safe(refreshIdentity);
-    $('#studentLoadMy').onclick=()=>safe(loadMyObservations);$('#studentCacheAll').onclick=()=>safe(cacheAllReferences);
-    $('#studentSave').onclick=()=>safe(save);$('#studentSync').onclick=()=>safe(synchronize);$('#studentLoadReferences').onclick=()=>safe(loadReferences);$('#studentShowReference').onclick=()=>safe(showReference);$('#studentCopyReference').onclick=()=>safe(copyReferenceTaxonomy);
+    $('#studentLoadMy').onclick=()=>safe(loadMyObservations);
+    $('#studentSave').onclick=()=>safe(save);$('#studentSync').onclick=()=>safe(synchronize);$('#studentLoadReferences').onclick=()=>safe(loadReferences);$('#studentCopyReference').onclick=()=>safe(copyReferenceTaxonomy);
     $('#studentReferenceGroup').onchange=()=>{state.referenceIndex=0;renderReferenceCarousel();};
     $('#studentReferenceSearch').oninput=()=>{state.referenceIndex=0;renderReferenceCarousel();};
     $('#studentReferencePrevious').onclick=()=>moveReference(-1);$('#studentReferenceNext').onclick=()=>moveReference(1);
