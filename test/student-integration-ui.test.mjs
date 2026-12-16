@@ -70,6 +70,16 @@ test('Multiple determinations are saved locally and each scoped entry can be edi
  assert.match(queue,/setTaxonomy\(row\.taxonomy\)/);
  assert.match(src,/Auf diesem Gerät gespeicherte Bestimmungen/);
 });
+test('Fundort and Beschreiber are saved, editable and sent with observations',()=>{
+ assert.match(src,/id="studentPlace"/);
+ assert.match(src,/id="studentAuthor"/);
+ assert.match(src,/place:\$\('#studentPlace'\)\.value\.trim\(\)/);
+ assert.match(src,/author:\$\('#studentAuthor'\)\.value\.trim\(\)/);
+ assert.match(src,/observation-update'.*place:row\.place,author:row\.author/);
+ assert.match(src,/observation-create'.*place:row\.place,author:row\.author/);
+ assert.match(src,/\$\('#studentPlace'\)\.value=row\.place\|\|''/);
+ assert.match(src,/\$\('#studentAuthor'\)\.value=row\.author\|\|''/);
+});
 test('Reference viewer has one control to cache all preview images for offline use',()=>{
  assert.match(src,/id="studentCacheReferences"/);
  assert.match(src,/async function cacheAllReferences\(\)/);

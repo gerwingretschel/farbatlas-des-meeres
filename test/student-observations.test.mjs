@@ -6,7 +6,7 @@ import path from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import crypto from 'node:crypto';
 import {datasetKey,userKey} from '../netlify/functions/lib/course-utils.mjs';
-import {cleanTaxonomy,validatePhoto} from '../netlify/functions/lib/student-observation-utils.mjs';
+import {cleanTaxonomy,cleanObservationMetadata,validatePhoto} from '../netlify/functions/lib/student-observation-utils.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const dir=await fs.mkdtemp(path.join(os.tmpdir(),'farbatlas-p2-'));
@@ -57,6 +57,8 @@ test('JPEG and partial determination validation',()=>{
  assert.equal(cleanTaxonomy({level:'gruppe',group:'Fische',species:'Fake'}).species,'');
  assert.throws(()=>cleanTaxonomy({level:'art',group:'Fische',species:'cruentatus'}));
  assert.equal(cleanTaxonomy({level:'unbestimmt',species:'Fake'}).species,'');
+ assert.deepEqual(cleanObservationMetadata({place:'  Kvarner Bucht  ',author:'Team Blau'}),{place:'Kvarner Bucht',author:'Team Blau'});
+ assert.throws(()=>cleanObservationMetadata({place:'<script>'}));
 });
 test('reference list and image are read-only and scoped to team',async()=>{
  assert.equal((await api('student-reference-list',{},'')).status,401);
@@ -67,15 +69,15 @@ test('reference list and image are read-only and scoped to team',async()=>{
  assert.equal((await api('student-reference-list',{},admin)).status,403);
 });
 test('create, idempotent retry, team separation, image and revision conflict',async()=>{
- assert.equal((await api('observation-create',{id:obsId,photo:photo(),taxonomy:taxon})).status,201);
+ assert.equal((await api('observation-create',{id:obsId,photo:photo(),taxonomy:taxon,place:'Kvarner Bucht',author:'Team Blau'})).status,201);
  const repeat=await api('observation-create',{id:obsId,photo:photo(),taxonomy:taxon});assert.equal(repeat.status,200);assert.equal(repeat.body.duplicate,true);
  const foreign=await api('observation-create',{id:obsId,photo:photo(),taxonomy:taxon},t2);assert.equal(foreign.status,403);
- const own=await api('observations-list');assert.equal(own.body.observations.length,1);assert.equal(own.body.observations[0].teamName,'Krabben');
+ const own=await api('observations-list');assert.equal(own.body.observations.length,1);assert.equal(own.body.observations[0].teamName,'Krabben');assert.equal(own.body.observations[0].place,'Kvarner Bucht');assert.equal(own.body.observations[0].author,'Team Blau');
  assert.equal((await api('observations-list',{},t2)).body.observations.length,0);
  assert.equal((await api('observation-photo',{id:obsId},t2)).status,403);
  assert.equal((await api('observation-photo',{id:obsId})).body.data,photo());
- const updated=await api('observation-update',{id:obsId,expectedRevision:1,taxonomy:{level:'gattung',group:'Fische',family:'Gobiidae',genus:'Gobius'},description:'Abbildung verglichen'});
- assert.equal(updated.status,200);assert.equal(updated.body.observation.taxonomy.species,'');
+ const updated=await api('observation-update',{id:obsId,expectedRevision:1,taxonomy:{level:'gattung',group:'Fische',family:'Gobiidae',genus:'Gobius'},place:'Pula',author:'Team Rot',description:'Abbildung verglichen'});
+ assert.equal(updated.status,200);assert.equal(updated.body.observation.taxonomy.species,'');assert.equal(updated.body.observation.place,'Pula');assert.equal(updated.body.observation.author,'Team Rot');
  assert.equal((await api('observation-update',{id:obsId,expectedRevision:1,taxonomy:taxon})).status,409);
  assert.equal((await api('observation-delete',{id:obsId,expectedRevision:2},t2)).status,403);
  assert.equal((await api('observation-delete',{id:obsId,expectedRevision:2})).status,200);

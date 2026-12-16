@@ -2,7 +2,7 @@ import { getStore } from '@netlify/blobs';
 import crypto from 'node:crypto';
 import { ExcursionError } from './lib/excursion-utils.mjs';
 import { observationId, observationKey, photoKey, OBSERVATION_STORE, PHOTO_STORE,
-  cleanTaxonomy, validatePhoto, checksum, cleanDescription, publicObservation } from './lib/student-observation-utils.mjs';
+  cleanTaxonomy, cleanObservationMetadata, validatePhoto, checksum, cleanDescription, publicObservation } from './lib/student-observation-utils.mjs';
 import { userKey, datasetKey } from './lib/course-utils.mjs';
 
 const EXCURSIONS = 'farbatlas-excursions-v1';
@@ -120,6 +120,7 @@ export default async req => {
     if (body.action==='observation-create') {
       if (actor.role!=='studentTeam') throw new ExcursionError('Nur Schülerteams dürfen Beobachtungen erfassen.',403);
       const id=observationId(body.id), bytes=validatePhoto(body.photo), taxonomy=cleanTaxonomy(body.taxonomy);
+      const metadata=cleanObservationMetadata(body);
       const key=observationKey(actor.excursionId,id);
       const store=getStore(OBSERVATION_STORE), photos=getStore(PHOTO_STORE), hash=checksum(bytes);
       const existing=await store.get(key,{type:'json',consistency:'strong'});
@@ -132,7 +133,7 @@ export default async req => {
       await photos.set(photoKey(actor.excursionId,actor.team.id,id,hash),bytes,{metadata:{contentType:'image/jpeg',sha256:hash}});
       const now=new Date().toISOString();
       const item={id,excursionId:actor.excursionId,teamId:actor.team.id,teamName:actor.team.name,
-        photoHash:hash,photoBytes:bytes.length,createdAt:now,updatedAt:now,revision:1,status:'eingereicht',taxonomy,
+        photoHash:hash,photoBytes:bytes.length,createdAt:now,updatedAt:now,revision:1,status:'eingereicht',taxonomy,...metadata,
         description:cleanDescription(body.description)};
       const saved=await store.setJSON(key,item,{onlyIfNew:true});
       if (!saved.modified) {
@@ -158,6 +159,10 @@ export default async req => {
       const next={...item.data,revision:item.data.revision+1,updatedAt:new Date().toISOString()};
       if (body.action==='observation-update') {
         next.taxonomy=cleanTaxonomy(body.taxonomy);
+        Object.assign(next,cleanObservationMetadata({
+          place:body.place??item.data.place,
+          author:body.author??item.data.author,
+        }));
         next.description=cleanDescription(body.description);
         next.status='eingereicht';
       } else next.deletedAt=next.updatedAt;

@@ -25,6 +25,12 @@ export function cleanTaxonomy(data = {}) {
   return { level, ...Object.fromEntries(Object.entries(candidate).map(([k,v])=>[k,accepted.includes(k) ? v : ''])),
     confidence: ['unsicher','wahrscheinlich','sicher'].includes(data.confidence) ? data.confidence : 'unsicher' };
 }
+export function cleanObservationMetadata(data = {}) {
+  return {
+    place: taxonField(data.place, 'Fundort'),
+    author: taxonField(data.author, 'Beschreiber'),
+  };
+}
 export function validatePhoto(data) {
   if (typeof data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(data) || data.length > 600000) throw new ExcursionError('Komprimiertes JPEG fehlt oder ist zu groß.', 413);
   const bytes = Buffer.from(data, 'base64');
@@ -35,7 +41,8 @@ export function validatePhoto(data) {
 }
 export const checksum = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 export const publicObservation = item => ({id:item.id,excursionId:item.excursionId,teamId:item.teamId,teamName:item.teamName,
-  createdAt:item.createdAt,updatedAt:item.updatedAt,revision:item.revision,status:item.status,taxonomy:item.taxonomy,description:item.description,photoBytes:item.photoBytes});
+  createdAt:item.createdAt,updatedAt:item.updatedAt,revision:item.revision,status:item.status,taxonomy:item.taxonomy,
+  place:item.place||'',author:item.author||'',description:item.description,photoBytes:item.photoBytes});
 export function cleanDescription(value) {
   const text = String(value || '').trim();
   if (text.length > 500 || /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(text)) throw new ExcursionError('Notiz darf höchstens 500 Zeichen haben.');
