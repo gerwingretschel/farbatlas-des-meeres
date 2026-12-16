@@ -78,8 +78,20 @@ export default async req => {
       // Dataset keys originate in course-utils, not from input supplied by the student.
       if (!entry?.payload?.images) throw new ExcursionError('Referenzdatensatz nicht verfügbar.',404);
       const references=entry.payload.images.filter(image=>image && image.imageKey && !String(image.name||'').startsWith('dummy_'));
-      if (body.action==='student-reference-list') return reply({datasetName:actor.excursion.datasetName,
-        references:references.map((item,index)=>({index,name:String(item.name||'').slice(0,350),hasThumbnail:Boolean(item.thumbnailKey),tag:crypto.createHash('sha256').update(item.thumbnailKey||item.imageKey).digest('hex').slice(0,16)}))});
+      if (body.action==='student-reference-list') {
+        const familyKey=value=>String(value||'').normalize('NFC').replaceAll('_',' ').trim().toLocaleLowerCase('de-DE');
+        const customGroups=new Map();
+        for (const [group,data] of Object.entries(entry.payload.savedGroups||{})) {
+          for (const family of data?.families||[]) customGroups.set(familyKey(family),group);
+        }
+        return reply({datasetName:actor.excursion.datasetName,
+          references:references.map((item,index)=>{
+            const family=String(item.name||'').split('#')[0];
+            const group=entry.payload.groupMoves?.[item.name]||customGroups.get(familyKey(family))||'';
+            return {index,name:String(item.name||'').slice(0,350),group,hasThumbnail:Boolean(item.thumbnailKey),
+              tag:crypto.createHash('sha256').update(item.thumbnailKey||item.imageKey).digest('hex').slice(0,16)};
+          })});
+      }
       if (!Number.isInteger(body.index) || body.index<0 || body.index>=references.length) throw new ExcursionError('Referenzbild ungültig.',400);
       const ref=references[body.index];
       if (!ref.thumbnailKey) throw new ExcursionError('Für dieses Referenzbild fehlt noch eine kleine Vorschau.',404);

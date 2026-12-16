@@ -35,3 +35,12 @@ test('Student workspace controls stay within narrow mobile viewports',()=>{
  assert.match(src,/\.student-row select\{flex:1 1 100%;width:100%\}/);
  assert.match(src,/@media\(max-width:520px\)\{\.student-compare,\.student-fields\{grid-template-columns:minmax\(0,1fr\)\}\}/);
 });
+test('Reference viewer filters by organism group and atlas search with arrow and swipe navigation',()=>{
+ assert.match(src,/id="studentReferenceGroup"/);
+ assert.match(src,/id="studentReferenceSearch"/);
+ assert.match(src,/matchesSearch\(referenceRecord\(ref\),query\)/);
+ assert.match(src,/id="studentReferenceCaption"/);
+ assert.match(src,/event\.key==='ArrowLeft'\|\|event\.key==='ArrowRight'/);
+ assert.match(src,/touchstart/);
+ assert.match(src,/touchend/);
+});

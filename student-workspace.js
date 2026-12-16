@@ -5,7 +5,7 @@
   const $ = s => document.querySelector(s);
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const token=()=>sessionStorage.getItem('farbatlasStudentTeamV1')||'';
-  const state={identity:null,items:[],references:[],selected:-1,busy:false,urls:new Set(),scope:''};
+  const state={identity:null,items:[],references:[],selected:-1,busy:false,urls:new Set(),scope:'',referenceIndex:0,currentReference:null,referenceLoadId:0,referenceObjectUrl:''};
   const key=()=>state.scope;
   const id=()=>crypto.randomUUID();
   function openDb() { return new Promise((resolve,reject)=>{
@@ -61,7 +61,7 @@
     if(parts.length<9)return null;
     const clean=x=>String(x||'').trim().replaceAll('_',' ').replace(/^xxx$/i,'');
     const [family,genus,species,de,en]=parts.slice(0,5).map(clean);
-    let group=$('#studentGroup').value.trim();
+    let group=String(ref.group||$('#studentGroup').value).trim();
     if(!group && family && typeof GROUPS!=='undefined'){
       const normalized=family.toLocaleLowerCase('de').replaceAll('_',' ');
       group=Object.keys(GROUPS).find(name=>Array.isArray(GROUPS[name]?.[3]) && GROUPS[name][3].some(f=>String(f).toLocaleLowerCase('de').replaceAll('_',' ')===normalized))||'';
@@ -141,10 +141,90 @@
     }catch(error){status('Synchronisierung unterbrochen: '+error.message+' · Daten bleiben lokal.',true);}
     finally{state.busy=false;await renderQueue();}
   }
+  function referenceRecord(ref){
+    const parts=String(ref?.name||'').split('#');
+    const clean=value=>String(value||'').replaceAll('_',' ').trim().replace(/^xxx$/i,'');
+    const [family,genus,species,de,en]=parts.slice(0,5).map(clean);
+    const group=String(ref?.group||Object.keys(GROUPS).find(name=>(GROUPS[name]?.[3]||[]).some(item=>norm(item)===norm(family)))||'Sonstige');
+    return{family,genus,species,de,en,group};
+  }
+  function referenceTitle(ref){
+    const record=referenceRecord(ref);
+    return record.de||[record.genus,record.species].filter(Boolean).join(' ')||ref.name||'Unbenanntes Referenzbild';
+  }
+  function currentReferenceList(){
+    const query=norm($('#studentReferenceSearch').value.trim());
+    if(query)return state.references.filter(ref=>matchesSearch(referenceRecord(ref),query));
+    const group=$('#studentReferenceGroup').value;
+    return state.references.filter(ref=>referenceRecord(ref).group===group);
+  }
   function renderReferences(){
-    const select=$('#studentReferences');select.replaceChildren();$('#studentCopyReference').disabled=true;
-    for(const r of state.references){const o=document.createElement('option');o.value=r.index;o.textContent=r.name?.split('#').slice(1,5).join(' · ')||r.name;select.append(o);}
+    const select=$('#studentReferenceGroup'),previousGroup=select.value;
+    select.replaceChildren();
+    const groups=[...new Set(state.references.map(ref=>referenceRecord(ref).group))].filter(Boolean).sort((a,b)=>a.localeCompare(b,'de'));
+    for(const group of groups){const option=document.createElement('option');option.value=group;option.textContent=group;select.append(option);}
+    select.disabled=!groups.length;
+    if(groups.includes(previousGroup))select.value=previousGroup;
+    else if(groups.length)select.value=groups[0];
     $('#studentRefCount').textContent=`${state.references.length} Referenzbilder vorbereitet`;
+    $('#studentReferenceSearch').value='';
+    state.referenceIndex=0;
+    renderReferenceCarousel();
+  }
+  async function getReferenceBlob(ref,saveOffline=false){
+    const cacheKey=`${key()}:image:${ref.index}:${ref.tag}`;
+    let blob=await get(REF,cacheKey);
+    if(!blob){const response=await request('student-reference-image',{index:ref.index});blob=decode(response.data);if(saveOffline)await put(REF,cacheKey,blob);}
+    return blob;
+  }
+  function setReferenceImage(blob,requestId){
+    if(requestId!==state.referenceLoadId)return;
+    const image=$('#studentReference');
+    if(state.referenceObjectUrl)URL.revokeObjectURL(state.referenceObjectUrl);
+    state.referenceObjectUrl=URL.createObjectURL(blob);
+    image.src=state.referenceObjectUrl;
+  }
+  function renderReferenceCarousel(){
+    const carousel=$('#studentReferenceCarousel'),items=currentReferenceList(),empty=$('#studentReferenceEmpty'),frame=$('#studentReferenceFrame');
+    const previous=$('#studentReferencePrevious'),next=$('#studentReferenceNext'),image=$('#studentReference');
+    const loadId=++state.referenceLoadId;
+    if(state.referenceObjectUrl)URL.revokeObjectURL(state.referenceObjectUrl);
+    state.referenceObjectUrl='';
+    if(!items.length){
+      state.currentReference=null;
+      state.referenceIndex=0;
+      image.removeAttribute('src');
+      $('#studentReferenceCaption').textContent='';
+      $('#studentReferencePosition').textContent='';
+      $('#studentShowReference').disabled=true;
+      $('#studentCopyReference').disabled=true;
+      previous.disabled=next.disabled=true;
+      frame.hidden=true;
+      empty.hidden=false;
+      empty.textContent=state.references.length?'Keine passenden Referenzbilder.':'Zuerst Referenzen vorbereiten.';
+      carousel.hidden=!state.references.length;
+      return;
+    }
+    carousel.hidden=false;empty.hidden=true;frame.hidden=false;
+    state.referenceIndex=Math.min(state.referenceIndex,items.length-1);
+    const ref=items[state.referenceIndex],record=referenceRecord(ref);
+    state.currentReference=ref;
+    image.alt=`Referenzbild: ${referenceTitle(ref)}`;
+    image.removeAttribute('src');
+    $('#studentReferenceCaption').textContent=referenceTitle(ref);
+    $('#studentReferencePosition').textContent=`${state.referenceIndex+1} von ${items.length}${norm($('#studentReferenceSearch').value.trim())?' · Suchauswahl':' · '+record.group}`;
+    previous.disabled=next.disabled=items.length<2;
+    $('#studentShowReference').disabled=false;
+    $('#studentCopyReference').disabled=!filenameTaxonomy(ref);
+    getReferenceBlob(ref).then(blob=>setReferenceImage(blob,loadId)).catch(error=>{
+      if(loadId===state.referenceLoadId)status(`Referenzbild konnte nicht geladen werden: ${error.message}`,true);
+    });
+  }
+  function moveReference(delta){
+    const items=currentReferenceList();
+    if(!items.length)return;
+    state.referenceIndex=(state.referenceIndex+delta+items.length)%items.length;
+    renderReferenceCarousel();
   }
   async function loadReferences(){
     await refreshIdentity();const result=await request('student-reference-list');
@@ -177,17 +257,21 @@
     await renderQueue();status(`${added} Teambeobachtung(en) zusätzlich lokal übernommen.`);
   }
   async function showReference(){
-    const number=Number($('#studentReferences').value),r=state.references.find(x=>x.index===number);
-    if(!r)throw new Error('Referenzbild auswählen.');
-    let blob=await get(REF,`${key()}:image:${number}:${r.tag}`);
-    if(!blob){const response=await request('student-reference-image',{index:number});blob=decode(response.data);await put(REF,`${key()}:image:${number}:${r.tag}`,blob);}
-    $('#studentReference').src=urlFor(blob);
-    const t=filenameTaxonomy(r);if(t){
-      // Nur die tatsächlich bekannte Stufe übernehmen: keine erfundene Gruppenzuordnung.
-      const group=$('#studentGroup').value.trim(),level=t.species&&t.genus&&t.family&&group?'art':t.genus&&t.family&&group?'gattung':t.family&&group?'familie':group?'gruppe':'unbestimmt';
-      $('#studentCopyReference').onclick=()=>{setTaxonomy({level,group,family:t.family,genus:t.genus,species:t.species,de:t.de,en:t.en,confidence:'unsicher'});status('Vorschlag übernommen – bitte taxonomische Stufe und Sicherheit überprüfen.');};
-    }
-    status('Vergleichsbild für die Offline-Nutzung zwischengespeichert.');
+    const ref=state.currentReference;
+    if(!ref)throw new Error('Referenzbild auswählen.');
+    const loadId=state.referenceLoadId;
+    const blob=await getReferenceBlob(ref,true);
+    if(ref!==state.currentReference)return;
+    setReferenceImage(blob,loadId);
+    status(`„${referenceTitle(ref)}“ wurde für die Offline-Nutzung vorgemerkt.`);
+  }
+  function copyReferenceTaxonomy(){
+    const ref=state.currentReference,t=ref&&filenameTaxonomy(ref);
+    if(!t)throw new Error('Für dieses Referenzbild sind keine vollständigen Bestimmungsdaten vorhanden.');
+    const group=t.group||$('#studentGroup').value.trim();
+    const level=t.species&&t.genus&&t.family&&group?'art':t.genus&&t.family&&group?'gattung':t.family&&group?'familie':group?'gruppe':'unbestimmt';
+    setTaxonomy({level,group,family:t.family,genus:t.genus,species:t.species,de:t.de,en:t.en,confidence:'unsicher'});
+    status('Vorschlag übernommen – bitte taxonomische Stufe und Sicherheit überprüfen.');
   }
   const safe=fn=>Promise.resolve().then(fn).catch(e=>status(e.message||String(e),true));
   function init(){
@@ -196,18 +280,36 @@
     const panel=document.createElement('section');panel.id='studentPanel';panel.className='access-panel hidden';
     panel.innerHTML=`<div class="access-card student-workspace"><button id="studentClose" class="btn">✕ Zuklappen</button><h3>Schülerarbeitsplatz · Ausbaupaket 2</h3><p id="studentIdentity">Bitte als Schülerteam anmelden.</p><button class="btn" id="studentCheck">Teamzugang prüfen</button><div id="studentStatus" role="status" aria-live="polite"></div>
       <h4>Eigenes Foto &amp; Beobachtung</h4><input id="studentEditId" type="hidden"><label>Foto aufnehmen oder auswählen <input id="studentFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
-      <div class="student-compare"><figure><img id="studentOwn" alt="Eigenes Foto"><figcaption>Eigenes Foto</figcaption></figure><figure><img id="studentReference" alt="Vergleichsfoto"><figcaption>Referenzbild (nur lesen)</figcaption></figure></div>
-      <div class="student-row"><button class="btn" id="studentLoadReferences">Referenzen vorbereiten</button><select id="studentReferences" aria-label="Referenzart"></select><button class="btn" id="studentShowReference">Foto vergleichen / offline merken</button><button class="btn" id="studentCacheAll">Alle kleinen Referenzbilder offline vorbereiten</button><button class="btn" id="studentCopyReference">Bestimmung übernehmen</button></div><small id="studentRefCount"></small>
+      <div class="student-compare"><figure><img id="studentOwn" alt="Eigenes Foto"><figcaption>Eigenes Foto</figcaption></figure></div>
+      <div class="student-reference-tools"><button class="btn" id="studentLoadReferences">Referenzen vorbereiten</button>
+        <label>Organismengruppe <select id="studentReferenceGroup" aria-label="Organismengruppe für Referenzbilder" disabled></select></label>
+        <div id="studentReferenceCarousel" class="student-reference-carousel" tabindex="0" aria-label="Referenzbilder durchblättern" hidden>
+          <button type="button" class="btn" id="studentReferencePrevious" aria-label="Vorheriges Referenzbild">←</button>
+          <figure id="studentReferenceFrame"><img id="studentReference" alt="Referenzbild"><figcaption id="studentReferenceCaption"></figcaption><small id="studentReferencePosition"></small></figure>
+          <button type="button" class="btn" id="studentReferenceNext" aria-label="Nächstes Referenzbild">→</button>
+          <p id="studentReferenceEmpty" class="student-reference-empty" hidden></p>
+        </div>
+        <label>Referenzsuche <input id="studentReferenceSearch" type="search" placeholder="Name, Gattung, Familie oder Gruppe"></label>
+        <div class="student-row"><button class="btn" id="studentShowReference" disabled>Dieses Referenzbild offline merken</button><button class="btn" id="studentCacheAll">Alle kleinen Referenzbilder offline vorbereiten</button><button class="btn" id="studentCopyReference" disabled>Bestimmung übernehmen</button></div>
+        <small id="studentRefCount">Noch keine Referenzen vorbereitet</small>
+      </div>
       <div class="student-fields"><label>Stufe <select id="studentLevel"><option value="unbestimmt">Unbestimmt</option><option value="gruppe">Gruppe</option><option value="familie">Familie</option><option value="gattung">Gattung</option><option value="art">Art</option></select></label><label>Gruppe <input id="studentGroup" maxlength="100"></label><label>Familie <input id="studentFamily" maxlength="100"></label><label>Gattung <input id="studentGenus" maxlength="100"></label><label>Art <input id="studentSpecies" maxlength="100"></label><label>Deutscher Name <input id="studentDe" maxlength="100"></label><label>Englischer Name <input id="studentEn" maxlength="100"></label><label>Sicherheit <select id="studentConfidence"><option value="unsicher">Unsicher</option><option value="wahrscheinlich">Wahrscheinlich</option><option value="sicher">Sicher</option></select></label></div><label>Beobachtungsnotiz <textarea id="studentNote" maxlength="500" rows="2"></textarea></label>
       <div class="student-row"><button id="studentSave" class="btn primary">Lokal speichern</button><button id="studentSync" class="btn good">Ausstehende Uploads synchronisieren</button></div><p id="studentPending"></p><p><small>Nur komprimierte Unterrichtsbilder (max. 400 KB). Daten verbleiben bis zur erfolgreichen Synchronisierung auf diesem Gerät. Vor Gerätewechsel synchronisieren. Referenzatlas wird niemals überschrieben.</small></p><button id="studentLoadMy" class="btn">Meine Teambeobachtungen vom Server laden</button><div id="studentQueue"></div></div>`;
-    const style=document.createElement('style');style.textContent='.student-workspace{display:grid;gap:10px;min-width:0;max-width:100%}.student-workspace label{display:grid;gap:4px}.student-workspace input,.student-workspace textarea,.student-workspace select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:9px;border:1px solid #a4ced2;border-radius:8px}.student-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0;max-width:100%}.student-compare figure{margin:0;min-width:0}.student-compare img{width:100%;min-width:0;height:220px;object-fit:contain;background:#e4f0f2}.student-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0;max-width:100%}.student-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;min-width:0;max-width:100%}.student-card{display:grid;grid-template-columns:100px 1fr;gap:12px;border:1px solid #a4ced2;border-radius:10px;padding:10px;margin:8px 0}.student-card img{width:100px;height:100px;object-fit:contain}.student-row>*{box-sizing:border-box;min-width:0;max-width:100%}.student-row select{flex:1 1 100%;width:100%}.student-row button{white-space:normal;overflow-wrap:anywhere}@media(max-width:520px){.student-compare,.student-fields{grid-template-columns:minmax(0,1fr)}}';document.head.append(style);
+    const style=document.createElement('style');style.textContent='.student-workspace{display:grid;gap:10px;min-width:0;max-width:100%}.student-workspace label{display:grid;gap:4px}.student-workspace input,.student-workspace textarea,.student-workspace select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:9px;border:1px solid #a4ced2;border-radius:8px}.student-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0;max-width:100%}.student-compare figure{margin:0;min-width:0}.student-compare img{width:100%;min-width:0;height:220px;object-fit:contain;background:#e4f0f2}.student-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0;max-width:100%}.student-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;min-width:0;max-width:100%}.student-card{display:grid;grid-template-columns:100px 1fr;gap:12px;border:1px solid #a4ced2;border-radius:10px;padding:10px;margin:8px 0}.student-card img{width:100px;height:100px;object-fit:contain}.student-row>*{box-sizing:border-box;min-width:0;max-width:100%}.student-row select{flex:1 1 100%;width:100%}.student-row button{white-space:normal;overflow-wrap:anywhere}.student-reference-tools{display:grid;gap:8px;min-width:0;max-width:100%}.student-reference-carousel{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;gap:8px;align-items:center;min-width:0;max-width:100%;touch-action:pan-y}.student-reference-carousel figure{min-width:0;margin:0;text-align:center}.student-reference-carousel img{width:100%;height:min(45vh,360px);min-height:180px;object-fit:contain;background:#e4f0f2;border-radius:8px}.student-reference-carousel figcaption{font-weight:650;overflow-wrap:anywhere}.student-reference-carousel small{display:block;color:#56727a}.student-reference-carousel button{min-width:42px;min-height:44px}.student-reference-empty{grid-column:1/-1;text-align:center;padding:12px;color:#56727a}@media(max-width:520px){.student-compare,.student-fields{grid-template-columns:minmax(0,1fr)}}';document.head.append(style);
     $('.access-stack').prepend(panel);$('.access-stack').prepend(button);
     button.onclick=()=>{panel.classList.remove('hidden');safe(refreshIdentity);};$('#studentClose').onclick=()=>panel.classList.add('hidden');$('#studentCheck').onclick=()=>safe(refreshIdentity);
     $('#studentLoadMy').onclick=()=>safe(loadMyObservations);$('#studentCacheAll').onclick=()=>safe(cacheAllReferences);
-    $('#studentSave').onclick=()=>safe(save);$('#studentSync').onclick=()=>safe(synchronize);$('#studentLoadReferences').onclick=()=>safe(loadReferences);$('#studentShowReference').onclick=()=>safe(showReference);
+    $('#studentSave').onclick=()=>safe(save);$('#studentSync').onclick=()=>safe(synchronize);$('#studentLoadReferences').onclick=()=>safe(loadReferences);$('#studentShowReference').onclick=()=>safe(showReference);$('#studentCopyReference').onclick=()=>safe(copyReferenceTaxonomy);
+    $('#studentReferenceGroup').onchange=()=>{state.referenceIndex=0;renderReferenceCarousel();};
+    $('#studentReferenceSearch').oninput=()=>{state.referenceIndex=0;renderReferenceCarousel();};
+    $('#studentReferencePrevious').onclick=()=>moveReference(-1);$('#studentReferenceNext').onclick=()=>moveReference(1);
+    const carousel=$('#studentReferenceCarousel');let touchStartX=null;
+    carousel.addEventListener('keydown',event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();moveReference(event.key==='ArrowLeft'?-1:1);}});
+    carousel.addEventListener('touchstart',event=>{touchStartX=event.changedTouches[0]?.clientX??null;},{passive:true});
+    carousel.addEventListener('touchend',event=>{if(touchStartX===null)return;const delta=event.changedTouches[0]?.clientX-touchStartX;touchStartX=null;if(Math.abs(delta)>40)moveReference(delta<0?1:-1);},{passive:true});
     $('#studentFile').onchange=()=>safe(async()=>{const file=$('#studentFile').files[0];if(!file)return;const blob=await compress(file);$('#studentOwn').src=urlFor(blob);status(`Foto vorbereitet: ${Math.round(blob.size/1024)} KB. Jetzt lokal speichern.`);});
     window.addEventListener('online',()=>{if(state.scope){status('Verbindung wieder verfügbar. Teamzugang und Warteschlange werden geprüft.');safe(synchronize);}});
-    window.addEventListener('beforeunload',()=>revokeUrls());
+    window.addEventListener('beforeunload',()=>{revokeUrls();if(state.referenceObjectUrl)URL.revokeObjectURL(state.referenceObjectUrl);});
     // Die Offline-Identität gilt nur für exakt dasselbe Teamtoken im selben Browser-Tab.
     try { const cached=JSON.parse(sessionStorage.getItem(SESSION)||'null');if(cached?.token && cached.token===token() && /^[A-Za-z0-9_-]{12}:[A-Za-z0-9_-]{12}$/.test(cached.scope)){
       state.scope=cached.scope;state.identity={excursion:cached.excursion,team:cached.team};

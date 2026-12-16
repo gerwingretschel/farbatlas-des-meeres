@@ -44,7 +44,7 @@ const obsId=crypto.randomUUID();
 const taxon={level:'art',group:'Fische',family:'Gobiidae',genus:'Gobius',species:'cruentatus',de:'Rotlippengrundel',confidence:'unsicher'};
 await getStore('farbatlas-excursions-v1').setJSON('excursion-'+exc,{id:exc,title:'Kurs',datasetName:'Meeresschule',teams:[{id:team,name:'Krabben',members:[{firstName:'Mia'}],tokenVersion:1},{id:otherTeam,name:'Algen',members:[{firstName:'Kai'}],tokenVersion:1}]});
 await getStore('farbatlas-course-leaders-v1').setJSON(userKey('lehrkraft'),{username:'lehrkraft',active:true,tokenVersion:2,datasets:['Meeresschule']});
-const existingDataset={name:'Meeresschule',payload:{images:[{name:'Gobiidae#Gobius#cruentatus#Rotlippengrundel#Redlip_Goby#xxx#xxx#xxx#001.jpg',imageKey:'original-image',thumbnailKey:'reference-thumb'}]}};
+const existingDataset={name:'Meeresschule',payload:{images:[{name:'Gobiidae#Gobius#cruentatus#Rotlippengrundel#Redlip_Goby#xxx#xxx#xxx#001.jpg',imageKey:'original-image',thumbnailKey:'reference-thumb'}],groupMoves:{'Gobiidae#Gobius#cruentatus#Rotlippengrundel#Redlip_Goby#xxx#xxx#xxx#001.jpg':'Fische'}}};
 await getStore('farbatlas-datasets-v10').setJSON(datasetKey('Meeresschule'),existingDataset);
 await getStore('farbatlas-images-v10').set('original-image',Buffer.from([0xff,0xd8,0x01,0xff,0xd9]),{metadata:{dataset:datasetKey('Meeresschule')}});
 await getStore('farbatlas-images-v10').set('reference-thumb',Buffer.from([0xff,0xd8,0x01,0xff,0xd9]),{metadata:{dataset:datasetKey('Meeresschule')}});
@@ -61,7 +61,7 @@ test('JPEG and partial determination validation',()=>{
 test('reference list and image are read-only and scoped to team',async()=>{
  assert.equal((await api('student-reference-list',{},'')).status,401);
  const result=await api('student-reference-list');assert.equal(result.status,200);assert.equal(result.body.references.length,1);
- assert.equal(result.body.references[0].name,original.payload.images[0].name);assert.match(result.body.references[0].tag,/^[a-f0-9]{16}$/);
+ assert.equal(result.body.references[0].name,original.payload.images[0].name);assert.equal(result.body.references[0].group,'Fische');assert.match(result.body.references[0].tag,/^[a-f0-9]{16}$/);
  const image=await api('student-reference-image',{index:0});assert.equal(image.status,200);assert.equal(image.body.type,'image/jpeg');
  assert.equal((await api('student-reference-image',{index:1})).status,400);
  assert.equal((await api('student-reference-list',{},admin)).status,403);
