@@ -35,7 +35,7 @@
           <div id="excDetail" hidden>
             <h4 id="excDetailTitle"></h4>
             <label class="exc-label">Kurzer Teamname <input id="excTeamName" maxlength="24" placeholder="z. B. Seesterne"></label>
-            <label class="exc-label">Mitglieder (eine Zeile: Vorname, Nachnamensinitiale) <textarea id="excMembers" rows="3" placeholder="Mia, K\nJonas, S"></textarea></label>
+            <label class="exc-label">Mitgliedsnamen (je eine Zeile) <textarea id="excMembers" rows="3" placeholder="Mia K.\nTeam Seestern 4"></textarea></label>
             <button id="excAddTeam" class="btn primary">Team mit 6-stelliger PIN anlegen</button>
             <div id="excTeams" class="exc-grid"></div>
           </div>
@@ -152,11 +152,7 @@
     renderTeams();
   }
   function parseMembers() {
-    return q('#excMembers').value.split('\n').map(row => row.trim()).filter(Boolean).map(line => {
-      const parts = line.split(/[;,]/).map(v => v.trim());
-      if (parts.length !== 2) throw new Error('Mitglieder als „Vorname, Anfangsbuchstabe“ zeilenweise eingeben.');
-      return { firstName: parts[0], lastInitial: parts[1].replace(/\.$/, '') };
-    });
+    return q('#excMembers').value.split('\n').map(row => row.trim()).filter(Boolean).map(name => ({ name }));
   }
   async function addTeam() {
     const r = await request('excursion-team-add', { excursionId: state.current.id, name: q('#excTeamName').value, members: parseMembers() });
@@ -174,7 +170,13 @@
     status('Team angelegt. PIN bitte sicher an die Gruppe weitergeben – sie wird nicht erneut angezeigt.');
   }
   function renderTeams() {
-    q('#excTeams').innerHTML = state.current.teams.map(team => `<div class="exc-card"><strong>${esc(team.name)}</strong> (${team.members.length} Mitglieder)<br>${team.members.map((m,i)=>`<span>${esc(m.firstName)} ${esc(m.lastInitial)}. <button class="btn" data-remove-member="${esc(team.id)}" data-member-index="${i}" aria-label="${esc(m.firstName)} ${esc(m.lastInitial)}. entfernen">Entfernen</button></span>`).join('<br>')}<br><button class="btn" data-add-member="${esc(team.id)}">Mitglied hinzufügen</button><button class="btn" data-qr-team="${esc(team.id)}">QR-Code</button><button class="btn" data-reset-team="${esc(team.id)}">PIN neu vergeben</button><button class="btn" data-delete-team="${esc(team.id)}">Team löschen</button><div id="excQr-${esc(team.id)}"></div></div>`).join('') || '<p>Noch keine Teams.</p>';
+    q('#excTeams').innerHTML = state.current.teams.map(team => `<div class="exc-card"><strong>${esc(team.name)}</strong> (${team.members.length} Mitglieder)<br>${team.members.map((m,i)=>{const label=memberDisplayName(m);return `<span>${esc(label)} <button class="btn" data-remove-member="${esc(team.id)}" data-member-index="${i}" aria-label="${esc(label)} entfernen">Entfernen</button></span>`}).join('<br>')}<br><button class="btn" data-add-member="${esc(team.id)}">Mitglied hinzufügen</button><button class="btn" data-qr-team="${esc(team.id)}">QR-Code</button><button class="btn" data-reset-team="${esc(team.id)}">PIN neu vergeben</button><button class="btn" data-delete-team="${esc(team.id)}">Team löschen</button><div id="excQr-${esc(team.id)}"></div></div>`).join('') || '<p>Noch keine Teams.</p>';
+  }
+  function memberDisplayName(member) {
+    if (typeof member.name === 'string') return member.name;
+    const initial = String(member.lastInitial || '');
+    const suffix = initial && /^\p{L}$/u.test(initial) ? `${initial}.` : initial;
+    return [member.firstName, suffix].filter(Boolean).join(' ');
   }
   function currentTeam(teamId) {
     const team = state.current?.teams.find(t => t.id === teamId);
@@ -191,17 +193,15 @@
   async function addMemberToTeam(teamId) {
     const team = currentTeam(teamId);
     if (team.members.length >= 30) throw new Error('Das Team hat bereits 30 Mitglieder.');
-    const firstName = await window.FarbatlasDialogs.prompt('Vorname des neuen Teammitglieds:');
-    if (firstName === null) return;
-    const lastInitial = await window.FarbatlasDialogs.prompt('Anfangsbuchstabe des Nachnamens:');
-    if (lastInitial === null) return;
+    const name = await window.FarbatlasDialogs.prompt('Name des neuen Teammitglieds:');
+    if (name === null) return;
     if (!await window.FarbatlasDialogs.confirm('Mitglied hinzufügen? Dabei werden die bisherige Team-PIN und alle aktiven Team-Zugänge gesperrt. Die neue PIN muss an das Team verteilt werden.')) return;
-    await membershipUpdated('excursion-team-member-add', teamId, {member:{firstName,lastInitial}}, 'Mitglied hinzugefügt.');
+    await membershipUpdated('excursion-team-member-add', teamId, {member:{name}}, 'Mitglied hinzugefügt.');
   }
   async function removeMemberFromTeam(teamId, index) {
     const team = currentTeam(teamId), member = team.members[index];
     if (!member) throw new Error('Mitglied nicht gefunden.');
-    if (!await window.FarbatlasDialogs.confirm(`${member.firstName} ${member.lastInitial}. aus Team „${team.name}“ entfernen? Alle bisherigen Team-Zugänge und die Team-PIN werden gesperrt. Eine neue PIN wird erstellt.`)) return;
+    if (!await window.FarbatlasDialogs.confirm(`${memberDisplayName(member)} aus Team „${team.name}“ entfernen? Alle bisherigen Team-Zugänge und die Team-PIN werden gesperrt. Eine neue PIN wird erstellt.`)) return;
     await membershipUpdated('excursion-team-member-remove', teamId, {memberIndex:index,member}, 'Mitglied entfernt.');
   }
   async function deleteTeam(teamId) {

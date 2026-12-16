@@ -16,9 +16,10 @@ test('IDs unpredictable format; no team secret in public result', () => {
  assert.ok(!JSON.stringify(publicTeam(team)).includes(team.pinHash));
  assert.equal(publicTeam(team).name,'Meeresforscher');
 });
-test('team fields are validated; only initials saved', () => {
- assert.deepEqual(cleanMembers([{firstName:' Mia ',lastInitial:'k'}]),[{firstName:'Mia',lastInitial:'K'}]);
- assert.throws(()=>cleanMembers([{firstName:'Mia',lastInitial:'Klein'}]));
+test('team fields accept free-form member names and legacy member data', () => {
+ assert.deepEqual(cleanMembers([{name:'  Team Seestern 4  '}]),[{name:'Team Seestern 4'}]);
+ assert.deepEqual(cleanMembers([{firstName:' Mia ',lastInitial:'k'}]),[{name:'Mia K.'}]);
+ assert.throws(()=>cleanMembers([{name:''}]));
  assert.throws(()=>cleanLabel('<script>','Team'));
  assert.throws(()=>checkUniqueTeam([{name:'Seesterne'}],'SEESTERNE'));
 });

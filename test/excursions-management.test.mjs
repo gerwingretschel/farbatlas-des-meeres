@@ -52,7 +52,7 @@ async function api(action,data={},auth=admin) {
  const req=new Request('https://example.org/api/excursions',{method:'POST',headers:{'content-type':'application/json','x-nf-client-connection-ip':'test-client-'+crypto.randomUUID(),...(auth?{authorization:'Bearer '+auth}:{})},body:JSON.stringify({action,...data})});
  const res=await handler(req);return {...await res.json(),status:res.status};
 }
-const member=(firstName,lastInitial)=>({firstName,lastInitial});
+const member=(firstName,lastInitial)=>({name:`${firstName} ${lastInitial}.`});
 const immutable={name:'Meeresschule',payload:{images:[{name:'Original.jpg'}],notes:['unverändert']}};
 await getStore('farbatlas-datasets-v10').setJSON(datasetKey('Meeresschule'),immutable);
 const second={name:'Atlantik',payload:{images:[]}};
@@ -102,6 +102,17 @@ test('member management revokes prior sessions and PIN on every membership chang
  assert.equal((await api('excursion-get',{excursionId})).excursion.teamCount,1);
  assert.ok(!(JSON.stringify(await api('excursion-get',{excursionId}))).includes(removed.pin));
  await assertDatasetsUntouched();
+});
+
+test('free-form member names can be added and removed',async()=>{
+ const {excursionId,teamId}=await fixture('Freie Mitgliedsnamen');
+ const name='Team 4 / Am Blauen Riff';
+ const added=await api('excursion-team-member-add',{excursionId,teamId,member:{name}});
+ assert.equal(added.status,200);
+ assert.equal(added.team.members[2].name,name);
+ const removed=await api('excursion-team-member-remove',{excursionId,teamId,memberIndex:2,member:{name}});
+ assert.equal(removed.status,200);
+ assert.equal(removed.team.members.some(existing=>existing.name===name),false);
 });
 
 test('team delete requires exact confirmation and permanently revokes QR, PIN and sessions',async()=>{

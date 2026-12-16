@@ -2,12 +2,13 @@ import { getStore } from '@netlify/blobs';
 import crypto from 'node:crypto';
 import { datasetKey, userKey } from './lib/course-utils.mjs';
 import { ExcursionError, validateId, newId, cleanLabel, cleanMembers, createPin, hashPin,
-  verifyPin, publicTeam, publicExcursion, assertDatasetAssigned, checkUniqueTeam } from './lib/excursion-utils.mjs';
+  verifyPin, publicTeam, publicExcursion, assertDatasetAssigned, checkUniqueTeam, memberName } from './lib/excursion-utils.mjs';
 
 const STORE = 'farbatlas-excursions-v1';
 const THROTTLE = 'farbatlas-excursion-login-throttle-v1';
 const USERS = 'farbatlas-course-leaders-v1';
 const DATASETS = 'farbatlas-datasets-v10';
+const memberKey = value => memberName(value).normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('de-DE');
 const HOUR = 60 * 60 * 1000;
 const respond = (value, status = 200) => new Response(JSON.stringify(value), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
@@ -181,7 +182,7 @@ export default async req => {
         const team = item.teams.find(t => t.id === teamId);
         if (!team) throw new ExcursionError('Team nicht gefunden.', 404);
         if (team.members.length >= 30) throw new ExcursionError('Höchstens 30 Mitglieder pro Team.');
-        if (team.members.some(m => m.firstName === member.firstName && m.lastInitial === member.lastInitial)) {
+        if (team.members.some(existing => memberKey(existing) === memberKey(member))) {
           throw new ExcursionError('Dieses Mitglied ist bereits im Team.', 409);
         }
         team.members.push(member);
@@ -201,7 +202,7 @@ export default async req => {
         const team = item.teams.find(t => t.id === teamId);
         if (!team) throw new ExcursionError('Team nicht gefunden.', 404);
         const existing = team.members[index];
-        if (!existing || existing.firstName !== member.firstName || existing.lastInitial !== member.lastInitial) {
+        if (!existing || memberKey(existing) !== memberKey(member)) {
           throw new ExcursionError('Mitgliederliste wurde geändert. Bitte erneut laden.', 409);
         }
         if (team.members.length === 1) throw new ExcursionError('Letztes Mitglied: bitte das Team vollständig löschen.');

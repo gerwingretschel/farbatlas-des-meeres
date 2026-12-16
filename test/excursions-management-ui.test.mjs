@@ -19,6 +19,14 @@ test('management UI provides explicit member, team and excursion actions', () =>
   assert.match(ui, /showQr\(teamId, result\.pin\)/);
 });
 
+test('member names can be entered freely, one per line', () => {
+  assert.match(ui, /Mitgliedsnamen \(je eine Zeile\)/);
+  assert.ok(ui.includes('placeholder="Mia K.\\nTeam Seestern 4"'));
+  assert.match(ui, /map\(name => \(\{ name \}\)\)/);
+  assert.match(ui, /prompt\('Name des neuen Teammitglieds:'\)/);
+  assert.doesNotMatch(ui, /Vorname, Nachnamensinitiale|Anfangsbuchstabe des Nachnamens/);
+});
+
 test('team management does not call reference dataset mutation endpoints', () => {
   assert.doesNotMatch(api, /getStore\(DATASETS\)\.set|\.delete\(datasetKey\(/);
   assert.doesNotMatch(ui, /'delete-dataset'|'save-dataset'/);

@@ -16,13 +16,19 @@ export function cleanLabel(value, label, max = 60) {
   }
   return text;
 }
+export function memberName(member) {
+  if (typeof member?.name === 'string') return member.name;
+  const firstName = String(member?.firstName ?? '').trim();
+  const lastInitial = String(member?.lastInitial ?? '').trim();
+  const suffix = lastInitial && /^\p{L}$/u.test(lastInitial)
+    ? `${lastInitial.toLocaleUpperCase('de-DE')}.` : lastInitial;
+  return [firstName, suffix].filter(Boolean).join(' ');
+}
 export function cleanMembers(members) {
   if (!Array.isArray(members) || members.length < 1 || members.length > 30) throw new ExcursionError('Bitte 1 bis 30 Teammitglieder eingeben.');
   return members.map((member) => {
-    const firstName = cleanLabel(member?.firstName, 'Vorname', 40);
-    const initial = String(member?.lastInitial || '').trim().normalize('NFC');
-    if (!/^\p{L}$/u.test(initial)) throw new ExcursionError('Nachname nur als ein Anfangsbuchstabe.');
-    return { firstName, lastInitial: initial.toLocaleUpperCase('de-DE') };
+    const name = cleanLabel(memberName(member), 'Mitgliedsname', 60);
+    return { name };
   });
 }
 export function createPin() { return String(crypto.randomInt(0, 1000000)).padStart(6, '0'); }
