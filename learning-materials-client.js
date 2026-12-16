@@ -383,7 +383,7 @@
     try {
       const cached = await dbGet(PDF_STORE, pdfCacheKey(node)).catch(() => null);
       if (!cached?.blob && localStorage.getItem(DATA_SAVER_KEY) === '1') {
-        if (!confirm(`PDF laden?\n\n„${node.title}“ ist ${formatBytes(node.bytes)} groß.\nIm Datensparmodus wird die Datei erst nach deiner Bestätigung geladen.`)) return;
+        if (!await window.FarbatlasDialogs.confirm(`PDF laden?\n\n„${node.title}“ ist ${formatBytes(node.bytes)} groß.\nIm Datensparmodus wird die Datei erst nach deiner Bestätigung geladen.`)) return;
       }
       status(`„${node.title}“ wird geladen … 0 %`);
       if (!cached?.blob && progressElement) updateMaterialDownloadProgress(progressElement, 0, node.bytes);
@@ -405,7 +405,7 @@
   }
 
   async function createFolder() {
-    const title = prompt('Name des neuen Ordners:');
+    const title = await window.FarbatlasDialogs.prompt('Name des neuen Ordners:');
     if (title === null || !title.trim()) return;
     try {
       const result = await request('material-create-folder', { name: datasetName(), parentId: currentFolderId, title: title.trim(), expectedVersion: manifest.version });
@@ -419,7 +419,7 @@
 
   async function renameEntry(id) {
     const node = manifest.nodes.find((entry) => entry.id === id);
-    const title = prompt('Neuer Name:', node?.title || '');
+    const title = await window.FarbatlasDialogs.prompt('Neuer Name:', node?.title || '');
     if (title === null || !title.trim()) return;
     try {
       const result = await request('material-rename', { name: datasetName(), id, title: title.trim(), expectedVersion: manifest.version });
@@ -434,7 +434,7 @@
     const node = manifest.nodes.find((entry) => entry.id === id);
     const choices = [{ id: null, title: 'Lernmaterialien (Hauptverzeichnis)' }, ...folders().filter((folder) => folder.id !== id)];
     const list = choices.map((folder, index) => `${index + 1}: ${folder.title}`).join('\n');
-    const answer = prompt(`„${node?.title || 'Eintrag'}“ verschieben nach:\n\n${list}\n\nNummer eingeben:`);
+    const answer = await window.FarbatlasDialogs.prompt(`„${node?.title || 'Eintrag'}“ verschieben nach:\n\n${list}\n\nNummer eingeben:`);
     if (answer === null) return;
     const choice = choices[Number(answer) - 1];
     if (!choice) return status('Ungültiger Zielordner.', 'error');
@@ -449,7 +449,7 @@
 
   async function deleteEntry(id) {
     const node = manifest.nodes.find((entry) => entry.id === id);
-    if (!node || !confirm(`„${node.title}“ wirklich löschen?${node.type === 'folder' ? '\nAlle enthaltenen Ordner und PDFs werden ebenfalls gelöscht.' : ''}`)) return;
+    if (!node || !await window.FarbatlasDialogs.confirm(`„${node.title}“ wirklich löschen?${node.type === 'folder' ? '\nAlle enthaltenen Ordner und PDFs werden ebenfalls gelöscht.' : ''}`)) return;
     try {
       const removed = node.type === 'pdf' ? [node] : manifest.nodes.filter((entry) => {
         let cursor = entry;
@@ -483,7 +483,7 @@
           updateUploadOverview(items, `PDF ${fileIndex + 1} von ${files.length}: „${file.name}“`);
           if (!/\.pdf$/i.test(file.name) || !['application/pdf', 'application/octet-stream', ''].includes(file.type)) throw new Error(`${file.name}: nur PDF-Dateien sind erlaubt.`);
           if (file.size > MAXIMUM_BYTES) throw new Error(`${file.name}: maximal 50 MB pro PDF.`);
-          if (file.size > WARNING_BYTES && !confirm(`Große PDF-Datei\n\n„${file.name}“ ist ${formatBytes(file.size)} groß. Große Dateien benötigen beim Öffnen und bei der Offline-Vorbereitung mehr Datenvolumen und Speicherplatz.\n\nTrotzdem hochladen?`)) {
+          if (file.size > WARNING_BYTES && !await window.FarbatlasDialogs.confirm(`Große PDF-Datei\n\n„${file.name}“ ist ${formatBytes(file.size)} groß. Große Dateien benötigen beim Öffnen und bei der Offline-Vorbereitung mehr Datenvolumen und Speicherplatz.\n\nTrotzdem hochladen?`)) {
             skipped += 1;
             updateUploadItem(items, fileIndex, { progress: 100, state: 'skipped', stage: 'Übersprungen' });
             continue;
@@ -559,7 +559,7 @@
       const available = estimate ? Math.max(0, Number(estimate.quota || 0) - Number(estimate.usage || 0)) : null;
       const storageText = available === null ? '' : `\nGeschätzt verfügbarer Browserspeicher: ${formatBytes(available)}.`;
       if (!pdfs.length) return status('Für diesen Datensatz sind noch keine Lernmaterialien vorhanden.', 'warning');
-      if (!confirm(`${pdfs.length} Lernmaterialien, insgesamt ${formatBytes(total)}.\nDie PDFs werden auf diesem Gerät und in diesem Browser gespeichert.${storageText}\n\nJetzt laden?`)) return;
+      if (!await window.FarbatlasDialogs.confirm(`${pdfs.length} Lernmaterialien, insgesamt ${formatBytes(total)}.\nDie PDFs werden auf diesem Gerät und in diesem Browser gespeichert.${storageText}\n\nJetzt laden?`)) return;
       let done = 0;
       let bytes = 0;
       for (const node of pdfs) {
@@ -584,7 +584,7 @@
     if (loading) return;
     const name = datasetName();
     if (!name || (typeof datasetLoaded !== 'undefined' && !datasetLoaded && !activeToken())) {
-      alert('Bitte zuerst einen Farbatlas-Datensatz öffnen.');
+      await window.FarbatlasDialogs.alert('Bitte zuerst einen Farbatlas-Datensatz öffnen.');
       return;
     }
     q('#atlas')?.classList.add('hidden');

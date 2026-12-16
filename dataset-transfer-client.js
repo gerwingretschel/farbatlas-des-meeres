@@ -441,26 +441,26 @@
       }
     }
 
-    let datasetName = prompt(`Neuer Name für die lokale Kopie von „${sourceName}“:`, `${sourceName} (Kopie)`);
+    let datasetName = await window.FarbatlasDialogs.prompt(`Neuer Name für die lokale Kopie von „${sourceName}“:`, `${sourceName} (Kopie)`);
     if (datasetName === null) return;
     datasetName = datasetName.trim();
     if (!datasetName) {
       status('Der neue Datensatzname darf nicht leer sein.', 'error');
       return;
     }
-    const password = prompt(`Neues Passwort für „${datasetName}“ und die lokale Sicherung eingeben:`);
+    const password = await window.FarbatlasDialogs.prompt(`Neues Passwort für „${datasetName}“ und die lokale Sicherung eingeben:`);
     if (password === null) return;
     if (!password.trim()) {
       status('Das neue Datensatz- und Sicherungspasswort darf nicht leer sein.', 'error');
       return;
     }
-    const repeat = prompt('Neues Passwort zur Bestätigung nochmals eingeben:');
+    const repeat = await window.FarbatlasDialogs.prompt('Neues Passwort zur Bestätigung nochmals eingeben:');
     if (repeat === null) return;
     if (password !== repeat) {
       status('Die beiden Passwörter stimmen nicht überein.', 'error');
       return;
     }
-    if (!confirm('Die lokale Sicherung wird mit diesem Passwort verschlüsselt. Ohne das Passwort kann sie nicht importiert oder wiederhergestellt werden. Fortfahren?')) return;
+    if (!await window.FarbatlasDialogs.confirm('Die lokale Sicherung wird mit diesem Passwort verschlüsselt. Ohne das Passwort kann sie nicht importiert oder wiederhergestellt werden. Fortfahren?')) return;
 
     setBusy(true);
     const folderName = safeFolderName(datasetName);
@@ -712,7 +712,7 @@
     if (manifest.crypto?.algorithm !== 'AES-GCM' || manifest.crypto?.kdf !== 'PBKDF2-SHA-256') throw new Error('Das Verschlüsselungsverfahren dieser Sicherung wird nicht unterstützt.');
     const iterations = Number(manifest.crypto.iterations);
     if (!Number.isInteger(iterations) || iterations < 100000 || iterations > 2000000) throw new Error('Die Schlüsselableitung der Sicherung ist ungültig.');
-    const password = prompt('Passwort der lokalen Farbatlas-Sicherung eingeben:');
+    const password = await window.FarbatlasDialogs.prompt('Passwort der lokalen Farbatlas-Sicherung eingeben:');
     if (password === null) throw new Error('Import abgebrochen.');
     const key = await deriveBackupKey(password, base64Bytes(manifest.crypto.salt), iterations);
     const metadataInfo = manifest.metadata;

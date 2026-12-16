@@ -14,8 +14,8 @@ test('management UI provides explicit member, team and excursion actions', () =>
     assert.ok(api.includes(`'${action}'`));
   }
   assert.match(ui, /confirmDeletion:true/g);
-  assert.match(ui, /window\.confirm/);
-  assert.match(ui, /window\.prompt/);
+  assert.match(ui, /window\.FarbatlasDialogs\.confirm/);
+  assert.match(ui, /window\.FarbatlasDialogs\.prompt/);
   assert.match(ui, /showQr\(teamId, result\.pin\)/);
 });
 

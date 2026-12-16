@@ -74,7 +74,11 @@
       const qr = event.target.closest('[data-qr-team]');
       if (qr) showQr(qr.dataset.qrTeam);
       const reset = event.target.closest('[data-reset-team]');
-      if (reset && window.confirm('PIN neu erstellen? Der bisherige PIN und alle bestehenden Team-Sitzungen werden ungültig.')) safe(() => resetPin(reset.dataset.resetTeam));
+      if (reset) safe(async () => {
+        if (await window.FarbatlasDialogs.confirm('PIN neu erstellen? Der bisherige PIN und alle bestehenden Team-Sitzungen werden ungültig.')) {
+          await resetPin(reset.dataset.resetTeam);
+        }
+      }, reset);
       const addMember = event.target.closest('[data-add-member]');
       if (addMember) safe(() => addMemberToTeam(addMember.dataset.addMember));
       const removeMember = event.target.closest('[data-remove-member]');
@@ -189,24 +193,24 @@
   async function addMemberToTeam(teamId) {
     const team = currentTeam(teamId);
     if (team.members.length >= 30) throw new Error('Das Team hat bereits 30 Mitglieder.');
-    const firstName = window.prompt('Vorname des neuen Teammitglieds:');
+    const firstName = await window.FarbatlasDialogs.prompt('Vorname des neuen Teammitglieds:');
     if (firstName === null) return;
-    const lastInitial = window.prompt('Anfangsbuchstabe des Nachnamens:');
+    const lastInitial = await window.FarbatlasDialogs.prompt('Anfangsbuchstabe des Nachnamens:');
     if (lastInitial === null) return;
-    if (!window.confirm('Mitglied hinzufügen? Dabei werden die bisherige Team-PIN und alle aktiven Team-Zugänge gesperrt. Die neue PIN muss an das Team verteilt werden.')) return;
+    if (!await window.FarbatlasDialogs.confirm('Mitglied hinzufügen? Dabei werden die bisherige Team-PIN und alle aktiven Team-Zugänge gesperrt. Die neue PIN muss an das Team verteilt werden.')) return;
     await membershipUpdated('excursion-team-member-add', teamId, {member:{firstName,lastInitial}}, 'Mitglied hinzugefügt.');
   }
   async function removeMemberFromTeam(teamId, index) {
     const team = currentTeam(teamId), member = team.members[index];
     if (!member) throw new Error('Mitglied nicht gefunden.');
-    if (!window.confirm(`${member.firstName} ${member.lastInitial}. aus Team „${team.name}“ entfernen? Alle bisherigen Team-Zugänge und die Team-PIN werden gesperrt. Eine neue PIN wird erstellt.`)) return;
+    if (!await window.FarbatlasDialogs.confirm(`${member.firstName} ${member.lastInitial}. aus Team „${team.name}“ entfernen? Alle bisherigen Team-Zugänge und die Team-PIN werden gesperrt. Eine neue PIN wird erstellt.`)) return;
     await membershipUpdated('excursion-team-member-remove', teamId, {memberIndex:index,member}, 'Mitglied entfernt.');
   }
   async function deleteTeam(teamId) {
     const team = currentTeam(teamId);
-    const name = window.prompt(`Team „${team.name}“ endgültig löschen? Alle Team-Zugänge werden gesperrt. Zur Bestätigung den Teamnamen exakt eingeben:`);
+    const name = await window.FarbatlasDialogs.prompt(`Team „${team.name}“ endgültig löschen? Alle Team-Zugänge werden gesperrt. Zur Bestätigung den Teamnamen exakt eingeben:`);
     if (name === null || name !== team.name) { if (name !== null) status('Löschvorgang abgebrochen: Teamname stimmt nicht überein.', true); return; }
-    if (!window.confirm(`Team „${team.name}“ mit ${team.members.length} Mitgliedern löschen und alle zugehörigen Zugänge sperren?`)) return;
+    if (!await window.FarbatlasDialogs.confirm(`Team „${team.name}“ mit ${team.members.length} Mitgliedern löschen und alle zugehörigen Zugänge sperren?`)) return;
     const excursionId = state.current.id;
     await request('excursion-team-delete', {excursionId,teamId,confirmName:name,confirmDeletion:true});
     await openExcursion(excursionId);

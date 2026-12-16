@@ -296,7 +296,7 @@
       setStatus('Der geladene Datensatz hat sich geändert. Bitte erneut prüfen.', 'error');
       return;
     }
-    const confirmation = prompt(`Zur Sicherheitsbestätigung den Datensatznamen exakt eingeben:\n${analysis.name}`);
+    const confirmation = await window.FarbatlasDialogs.prompt(`Zur Sicherheitsbestätigung den Datensatznamen exakt eingeben:\n${analysis.name}`);
     if (confirmation !== analysis.name) {
       setStatus('Komprimierung wurde nicht gestartet.', 'warning');
       return;
@@ -407,7 +407,7 @@
 
   async function restoreRun(runId) {
     if (state.busy) return;
-    const confirmation = prompt('Zum vollständigen Rückgängigmachen exakt WIEDERHERSTELLEN eingeben:');
+    const confirmation = await window.FarbatlasDialogs.prompt('Zum vollständigen Rückgängigmachen exakt WIEDERHERSTELLEN eingeben:');
     if (confirmation !== 'WIEDERHERSTELLEN') {
       setStatus('Wiederherstellung wurde nicht gestartet.', 'warning');
       return;

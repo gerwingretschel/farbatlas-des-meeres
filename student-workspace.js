@@ -86,7 +86,7 @@
       const img=document.createElement('img');img.src=urlFor(row.blob);img.alt='Eigenes Unterwasserfoto';
       const info=document.createElement('div');info.innerHTML=`<b>${esc(row.taxonomy?.species||row.taxonomy?.genus||row.taxonomy?.group||'Unbestimmt')}</b><br><small>${esc(row.status)} · ${esc(row.error||'')}</small>`;
       const use=document.createElement('button');use.className='btn';use.textContent='Bestimmung bearbeiten';use.onclick=()=>{state.selected=rows.findIndex(x=>x.id===row.id);$('#studentEditId').value=row.id;setTaxonomy(row.taxonomy);$('#studentNote').value=row.description||'';$('#studentOwn').src=urlFor(row.blob);status('Bestimmung bearbeiten und lokal speichern.');};
-      const del=document.createElement('button');del.className='btn';del.textContent='Entfernen';del.onclick=()=>safe(async()=>{if(!confirm('Diese Beobachtung entfernen?'))return;
+      const del=document.createElement('button');del.className='btn';del.textContent='Entfernen';del.onclick=()=>safe(async()=>{if(!await window.FarbatlasDialogs.confirm('Diese Beobachtung entfernen?'))return;
         if(row.revision){await put(STORE,row.id,{...row,status:'zu-löschen',error:''});}
         else await remove(STORE,row.id);
         await renderQueue();});

@@ -255,7 +255,7 @@
   async function logoutCourseLeader() {
     const pending = collectCourseChanges();
     if ((pending.knowledge.length || pending.recordFields.length || pending.academicLinks.length) &&
-        !confirm('Es gibt noch nicht serverseitig gespeicherte Änderungen. Wirklich abmelden und lokale Änderungen verwerfen?')) return;
+        !await window.FarbatlasDialogs.confirm('Es gibt noch nicht serverseitig gespeicherte Änderungen. Wirklich abmelden und lokale Änderungen verwerfen?')) return;
     sessionStorage.removeItem(COURSE_TOKEN_KEY);
     sessionStorage.removeItem(COURSE_PROFILE_KEY);
     courseToken = '';
@@ -424,7 +424,7 @@
       acceptSavedChanges(changes);
       scheduleDatasetCache();
       setStatus(result.message, result.auditWarning ? 'error' : 'success');
-      if (result.auditWarning) alert(result.auditWarning);
+      if (result.auditWarning) await window.FarbatlasDialogs.alert(result.auditWarning);
     } catch (error) {
       if (error.status === 409 && Array.isArray(error.body?.conflicts) && error.body.conflicts.length) {
         showConflictDialog(error.body.conflicts);
@@ -496,7 +496,7 @@
         $c(`input[name="conflict-${index}"]:checked`)?.value || ''
       );
       if (choices.some((choice) => !choice)) {
-        alert('Bitte für jeden Konflikt eine Fassung wählen.');
+        await window.FarbatlasDialogs.alert('Bitte für jeden Konflikt eine Fassung wählen.');
         return;
       }
       conflicts.forEach((conflict, index) => {
@@ -608,11 +608,11 @@
     `;
     $c('#modal').classList.remove('hidden');
     $c('#courseAcademicCancel').onclick = () => $c('#modal').classList.add('hidden');
-    $c('#courseAcademicApply').onclick = () => {
+    $c('#courseAcademicApply').onclick = async () => {
       const raw = $c('#courseAcademicUrl').value.trim();
       const academicUrl = raw ? safeKnowledgeUrl(raw) : '';
       if (raw && !academicUrl) {
-        alert('Bitte eine gültige HTTP- oder HTTPS-Webadresse eingeben.');
+        await window.FarbatlasDialogs.alert('Bitte eine gültige HTTP- oder HTTPS-Webadresse eingeben.');
         return;
       }
       const fallback = GROUPS[group] || ['🔬', '#68c7c2', '#357b8c', []];
@@ -674,7 +674,7 @@
       $c('#closeCourseHistory').onclick = () => $c('#modal').classList.add('hidden');
       document.querySelectorAll('[data-restore-key]').forEach((button) => {
         button.onclick = async () => {
-          if (!confirm('Soll die vorherige Fassung als neue, protokollierte Version wiederhergestellt werden?')) return;
+          if (!await window.FarbatlasDialogs.confirm('Soll die vorherige Fassung als neue, protokollierte Version wiederhergestellt werden?')) return;
           try {
             await request('course-restore-version', {
               name: selectedDataset,
@@ -684,7 +684,7 @@
             $c('#modal').classList.add('hidden');
             await openCourseDataset();
           } catch (error) {
-            alert(error.message);
+            await window.FarbatlasDialogs.alert(error.message);
           }
         };
       });
@@ -786,34 +786,34 @@
         $c('#modal').classList.add('hidden');
         await loadCourseAdminData();
       } catch (error) {
-        alert(error.message);
+        await window.FarbatlasDialogs.alert(error.message);
       }
     };
   }
 
   async function resetCourseLeaderPassword(username) {
-    const password = prompt(`Neues Passwort für „${username}“ (mindestens 12 Zeichen):`);
+    const password = await window.FarbatlasDialogs.prompt(`Neues Passwort für „${username}“ (mindestens 12 Zeichen):`);
     if (password === null) return;
-    const repeat = prompt('Passwort zur Bestätigung erneut eingeben:');
+    const repeat = await window.FarbatlasDialogs.prompt('Passwort zur Bestätigung erneut eingeben:');
     if (repeat === null) return;
-    if (password !== repeat) return alert('Die Passwörter stimmen nicht überein.');
+    if (password !== repeat) return window.FarbatlasDialogs.alert('Die Passwörter stimmen nicht überein.');
     try {
       const result = await request('reset-course-leader-password', { username, password }, 'admin');
-      alert(result.message);
+      await window.FarbatlasDialogs.alert(result.message);
       await loadCourseAdminData();
     } catch (error) {
-      alert(error.message);
+      await window.FarbatlasDialogs.alert(error.message);
     }
   }
 
   async function deleteCourseLeader(username) {
-    if (!confirm(`Kursleiterkonto „${username}“ wirklich löschen? Das Änderungsprotokoll bleibt erhalten.`)) return;
+    if (!await window.FarbatlasDialogs.confirm(`Kursleiterkonto „${username}“ wirklich löschen? Das Änderungsprotokoll bleibt erhalten.`)) return;
     try {
       const result = await request('delete-course-leader', { username }, 'admin');
       $c('#courseAdminStatus').textContent = result.message;
       await loadCourseAdminData();
     } catch (error) {
-      alert(error.message);
+      await window.FarbatlasDialogs.alert(error.message);
     }
   }
 
@@ -838,7 +838,7 @@
       };
       $c('#loadAudit').click();
     } catch (error) {
-      alert(error.message);
+      await window.FarbatlasDialogs.alert(error.message);
     }
   }
 
