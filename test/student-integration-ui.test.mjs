@@ -44,3 +44,12 @@ test('Reference viewer filters by organism group and atlas search with arrow and
  assert.match(src,/touchstart/);
  assert.match(src,/touchend/);
 });
+test('Reference image sits below the own photo, with preparation controls below both images',()=>{
+ const markup=src.match(/panel\.innerHTML=`([\s\S]*?)`;/)?.[1];
+ assert.ok(markup);
+ assert.ok(markup.indexOf('id="studentReferenceCarousel"')>markup.indexOf('id="studentOwn"'));
+ assert.ok(markup.indexOf('id="studentLoadReferences"')>markup.indexOf('id="studentReferenceCarousel"'));
+ assert.ok(markup.indexOf('id="studentReferenceGroup"')>markup.indexOf('id="studentLoadReferences"'));
+ assert.ok(markup.indexOf('id="studentReferenceSearch"')>markup.indexOf('id="studentReferenceGroup"'));
+ assert.match(src,/@media\(max-width:520px\) and \(orientation:landscape\)\{\.student-compare\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}\}/);
+});
