@@ -56,3 +56,15 @@ test('Reference image sits below the own photo, with preparation controls below 
 test('Reference images use their natural aspect ratio without a gray placeholder background',()=>{
  assert.match(src,/\.student-reference-carousel img\{width:100%;height:auto;max-height:min\(45vh,360px\);min-height:0;object-fit:contain;border-radius:8px\}/);
 });
+test('Multiple determinations are saved locally and each scoped entry can be edited before sync',()=>{
+ const save=src.slice(src.indexOf('async function save()'),src.indexOf('async function synchronize()'));
+ const queue=src.slice(src.indexOf('async function renderQueue()'),src.indexOf('async function refreshIdentity()'));
+ assert.match(save,/id:previous\?\.id\|\|id\(\)/);
+ assert.match(save,/await put\(STORE,item\.id,item\)/);
+ assert.doesNotMatch(save,/request\(/);
+ assert.match(queue,/const rows=\(await all\(STORE\)\)\.filter\(x=>x\.scope===key\(\)\)/);
+ assert.match(queue,/state\.items=rows/);
+ assert.match(queue,/Bestimmung bearbeiten/);
+ assert.match(queue,/setTaxonomy\(row\.taxonomy\)/);
+ assert.match(src,/Auf diesem Gerät gespeicherte Bestimmungen/);
+});
