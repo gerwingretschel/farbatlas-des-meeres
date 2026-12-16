@@ -1,11 +1,6 @@
 /* Farbatlas: kleine App-Grundlage für vorbereitete Offline-Bibliotheken */
-const CACHE = 'farbatlas-app-shell-v14-dataset-transfer-large-export-v1-farbatlas-students-p1-2026-12-15-students-p2-2026-12-16-mobile-ui-v1-2026-12-16';
+const CACHE = 'farbatlas-app-shell-v14-dataset-transfer-large-export-v1-farbatlas-students-p1-2026-12-15-students-p2-2026-12-16';
 const SHELL = [
-  '/icons/farbatlas-512.png',
-  '/icons/farbatlas-192.png',
-  '/manifest.webmanifest',
-  '/mobile-app.js',
-  '/mobile-app.css',
   '/',
   '/index.html',
   '/menu-icons.js',
