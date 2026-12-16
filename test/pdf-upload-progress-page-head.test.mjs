@@ -74,8 +74,8 @@ test('existing upload protocol and limits remain in place', () => {
   assert.match(client, /expectedVersion: manifest\.version/);
 });
 
-test('opening and every page-change path requests the selected page head', () => {
-  assert.match(viewer, /await applyFit\('page', \{ top: true \}\)/);
+test('opening fits page width and every page-change path requests the selected page head', () => {
+  assert.match(viewer, /await applyFit\('width', \{ top: true \}\)/);
   assert.match(viewer, /const edge = \{ top: position === 'top', bottom: position === 'bottom' \}/);
   assert.match(viewer, /await renderPages\(\{ center: true, \.\.\.edge \}\)/);
   assert.match(viewer, /q\('#pdfPrevious'\)\.onclick = \(\) => changePage/);
