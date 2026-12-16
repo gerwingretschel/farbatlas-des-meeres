@@ -51,6 +51,16 @@ async function getExcursion(store, id) {
   if (!item || item.data.deletedAt) throw new ExcursionError('Exkursion nicht gefunden.', 404);
   return item;
 }
+async function allExcursions(store) {
+  const keys = [];
+  let cursor;
+  do {
+    const page = await store.list({ prefix: 'excursion-', ...(cursor ? { cursor } : {}) });
+    keys.push(...page.blobs.map(blob => blob.key));
+    cursor = page.cursor || null;
+  } while (cursor);
+  return Promise.all(keys.map(key => store.get(key, { type: 'json', consistency: 'strong' })));
+}
 async function editableExcursion(req, store, id) {
   const actor = await leader(req);
   const entry = await getExcursion(store, id);
@@ -111,14 +121,7 @@ export default async req => {
     }
     if (body.action === 'excursion-list') {
       const actor = await leader(req);
-      const allKeys = [];
-      let cursor;
-      do {
-        const page = await store.list({ prefix: 'excursion-', ...(cursor ? { cursor } : {}) });
-        allKeys.push(...page.blobs.map(b => b.key));
-        cursor = page.cursor || null;
-      } while (cursor);
-      const entries = await Promise.all(allKeys.map(key => store.get(key, { type: 'json', consistency: 'strong' }))); 
+      const entries = await allExcursions(store);
       return respond({ excursions: entries.filter(e => e && !e.deletedAt).filter(e => {
         try { assertDatasetAssigned(actor, e.datasetName); return true; } catch { return false; }
       }).map(e => publicExcursion(e)) });
@@ -132,6 +135,10 @@ export default async req => {
       const key = datasetKey(datasetName);
       const existing = await getStore(DATASETS).get(key, { type: 'json', consistency: 'strong' });
       if (!existing) throw new ExcursionError('Referenzdatensatz nicht gefunden.', 404);
+      const duplicate = (await allExcursions(store)).some(item => item && !item.deletedAt
+        && item.datasetName === existing.name
+        && item.title.normalize('NFC').toLocaleLowerCase('de-DE') === title.normalize('NFC').toLocaleLowerCase('de-DE'));
+      if (duplicate) throw new ExcursionError('Eine Exkursion mit diesem Namen und Referenzdatensatz existiert bereits.', 409);
       const id = newId();
       const item = { id, title, datasetName: existing.name, teams: [], createdAt: new Date().toISOString() };
       const result = await store.setJSON(excursionKey(id), item, { onlyIfNew: true });

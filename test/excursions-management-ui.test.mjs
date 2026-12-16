@@ -23,3 +23,11 @@ test('team management does not call reference dataset mutation endpoints', () =>
   assert.doesNotMatch(api, /getStore\(DATASETS\)\.set|\.delete\(datasetKey\(/);
   assert.doesNotMatch(ui, /'delete-dataset'|'save-dataset'/);
 });
+
+test('excursion management preserves the selected dataset and guards repeat actions', () => {
+  assert.match(ui, /select\.value = datasets\.some\(item => item\.name === selectedName\) \? selectedName : datasets\[0\]\.name/);
+  assert.match(ui, /safe\(createExcursion, event\.currentTarget\)/);
+  assert.match(api, /Eine Exkursion mit diesem Namen und Referenzdatensatz existiert bereits/);
+  assert.match(ui, /confirmExcursionDeletion\(excursion\)/);
+  assert.match(ui, /dialog\.showModal\(\)/);
+});

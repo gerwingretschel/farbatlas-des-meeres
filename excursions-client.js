@@ -55,12 +55,12 @@
       </div></section>
     `);
     const style = document.createElement('style');
-    style.textContent = '.exc-label{display:block;font-weight:650;margin:9px 0}.exc-label input,.exc-label textarea,.exc-label select{display:block;width:100%;padding:10px;margin-top:4px;border:1px solid #a9cbd0;border-radius:8px;background:white}.exc-grid{display:grid;gap:9px;margin:12px 0}.exc-card{border:1px solid #b4d7dc;padding:12px;border-radius:11px;background:#f5fbfc;overflow-wrap:anywhere}.exc-card button{margin:5px 6px 0 0}.exc-code{display:grid;justify-content:center;gap:10px;margin-top:12px;text-align:center}.exc-code svg{max-width:100%;height:auto}.exc-link{overflow-wrap:anywhere}';
+    style.textContent = '.exc-label{display:block;font-weight:650;margin:9px 0}.exc-label input,.exc-label textarea,.exc-label select{display:block;width:100%;padding:10px;margin-top:4px;border:1px solid #a9cbd0;border-radius:8px;background:white}.exc-grid{display:grid;gap:9px;margin:12px 0}.exc-card{border:1px solid #b4d7dc;padding:12px;border-radius:11px;background:#f5fbfc;overflow-wrap:anywhere}.exc-card button{margin:5px 6px 0 0}.exc-code{display:grid;justify-content:center;gap:10px;margin-top:12px;text-align:center}.exc-code svg{max-width:100%;height:auto}.exc-link{overflow-wrap:anywhere}.exc-delete-dialog{max-width:min(36rem,calc(100% - 2rem));border:1px solid #a9cbd0;border-radius:12px;padding:20px}.exc-delete-dialog::backdrop{background:#102d38a8}.exc-delete-dialog form{display:grid;gap:12px}.exc-delete-dialog [data-delete-error]{color:#a52c2c;min-height:1.2em}.exc-delete-dialog button{padding:10px 14px}';
     document.head.appendChild(style);
     q('#excToggle').onclick = () => open(true);
     q('#excClose').onclick = () => open(false);
     q('#excRefresh').onclick = () => safe(loadList);
-    q('#excCreate').onclick = () => safe(createExcursion);
+    q('#excCreate').onclick = event => safe(createExcursion, event.currentTarget);
     q('#excAddTeam').onclick = () => safe(addTeam);
     q('#excLogin').onclick = () => safe(login);
     q('#excLogout').onclick = () => { state.teamToken=''; sessionStorage.removeItem('farbatlasStudentTeamV1'); status('Team abgemeldet.'); renderSession(); };
@@ -68,7 +68,7 @@
       const button = event.target.closest('[data-open-exc]');
       if (button) safe(() => openExcursion(button.dataset.openExc));
       const remove = event.target.closest('[data-delete-exc]');
-      if (remove) safe(() => deleteExcursion(remove.dataset.deleteExc));
+      if (remove) safe(() => deleteExcursion(remove.dataset.deleteExc), remove);
     };
     q('#excTeams').onclick = event => {
       const qr = event.target.closest('[data-qr-team]');
@@ -97,9 +97,16 @@
     q('#excManager').hidden = !isManager();
     if (show && isManager()) safe(loadList);
   }
-  function safe(fn) { Promise.resolve().then(fn).catch(error => status(error.message || String(error), true)); }
+  function safe(fn, button = null) {
+    if (button?.disabled) return;
+    if (button) button.disabled = true;
+    Promise.resolve().then(fn).catch(error => status(error.message || String(error), true)).finally(() => {
+      if (button?.isConnected) button.disabled = false;
+    });
+  }
   async function populateDatasets() {
-    const select = q('#excDataset'); select.replaceChildren();
+    const select = q('#excDataset'), selectedName = select.value;
+    select.replaceChildren();
     let datasets = [];
     if (adminToken()) {
       const response = await fetch('/api/farbatlas', { method:'POST', headers:{'content-type':'application/json', authorization:'Bearer '+adminToken()}, body:JSON.stringify({action:'list-datasets'}) });
@@ -109,7 +116,14 @@
       const profile = JSON.parse(sessionStorage.getItem('farbatlasCourseProfileV1') || 'null');
       datasets = (profile?.datasets || []).map(name => ({ name }));
     }
+    if (!datasets.length) {
+      const option = document.createElement('option'); option.value = ''; option.textContent = 'Keine Referenzdatensätze verfügbar'; option.disabled = true; select.appendChild(option);
+      q('#excCreate').disabled = true;
+      return;
+    }
     datasets.forEach(item => { const option = document.createElement('option'); option.value = item.name; option.textContent = item.name; select.appendChild(option); });
+    select.value = datasets.some(item => item.name === selectedName) ? selectedName : datasets[0].name;
+    q('#excCreate').disabled = false;
   }
   async function loadList() {
     if (!isManager()) { q('#excManager').hidden = true; return; }
@@ -203,13 +217,48 @@
   async function deleteExcursion(excursionId) {
     const excursion = state.excursions.find(e => e.id === excursionId);
     if (!excursion) throw new Error('Exkursion nicht mehr in der Liste.');
-    const title = window.prompt(`Exkursion „${excursion.title}“ und alle ${excursion.teamCount} Teams endgültig löschen? Zur Bestätigung den Exkursionsnamen exakt eingeben:`);
-    if (title === null || title !== excursion.title) { if (title !== null) status('Löschvorgang abgebrochen: Exkursionsname stimmt nicht überein.', true); return; }
-    if (!window.confirm(`Exkursion „${excursion.title}“ und ALLE zugehörigen Teams endgültig löschen? Sämtliche Team-Zugänge werden gesperrt. Der Referenzdatensatz bleibt erhalten.`)) return;
+    const title = await confirmExcursionDeletion(excursion);
+    if (title === null) return;
     await request('excursion-delete', {excursionId,confirmTitle:title,confirmDeletion:true});
     if (state.current?.id === excursionId) { state.current = null; q('#excDetail').hidden = true; }
     await loadList();
     status(`Exkursion „${excursion.title}“ mit allen Teams gelöscht. Referenzdatensatz unverändert.`);
+  }
+  function confirmExcursionDeletion(excursion) {
+    return new Promise(resolve => {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'exc-delete-dialog';
+      dialog.innerHTML = `<form method="dialog">
+        <h3>Exkursion endgültig löschen?</h3>
+        <p>„${esc(excursion.title)}“ und alle ${excursion.teamCount} Teams werden gelöscht. Team-Zugänge werden gesperrt; der Referenzdatensatz bleibt erhalten.</p>
+        <label class="exc-label">Zum Bestätigen den Exkursionsnamen exakt eingeben
+          <input required autocomplete="off" data-delete-title>
+        </label>
+        <p data-delete-error role="alert"></p>
+        <div><button value="cancel">Abbrechen</button> <button value="confirm">Endgültig löschen</button></div>
+      </form>`;
+      const input = dialog.querySelector('[data-delete-title]');
+      const error = dialog.querySelector('[data-delete-error]');
+      let confirmedTitle = '';
+      dialog.querySelector('form').addEventListener('submit', event => {
+        if (event.submitter?.value !== 'confirm') return;
+        if (input.value !== excursion.title) {
+          event.preventDefault();
+          error.textContent = 'Der eingegebene Exkursionsname stimmt nicht überein.';
+          input.focus();
+          return;
+        }
+        confirmedTitle = input.value;
+      });
+      dialog.addEventListener('close', () => {
+        const confirmed = dialog.returnValue === 'confirm' ? confirmedTitle : null;
+        dialog.remove();
+        resolve(confirmed);
+      }, { once: true });
+      document.body.appendChild(dialog);
+      dialog.showModal();
+      input.focus();
+    });
   }
   function showQr(teamId, pin = '') {
     const element = document.getElementById('excQr-'+teamId);

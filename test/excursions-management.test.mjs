@@ -71,6 +71,13 @@ const assertDatasetsUntouched=async()=>{
  assert.equal(audit.filter(entry=>entry.name==='farbatlas-datasets-v10' && entry.method==='delete').length,0);
 };
 
+test('excursion names are unique per reference dataset',async()=>{
+ const title='Einmalige Testexkursion';
+ assert.equal((await api('excursion-create',{title,datasetName:'Meeresschule'})).status,200);
+ assert.equal((await api('excursion-create',{title,datasetName:'Meeresschule'})).status,409);
+ assert.equal((await api('excursion-create',{title,datasetName:'Atlantik'})).status,200);
+});
+
 test('member management revokes prior sessions and PIN on every membership change',async()=>{
  const {excursionId,teamId,pin}=await fixture();
  const valid=await api('excursion-team-login',{excursionId,teamId,pin},anonymous);
