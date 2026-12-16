@@ -67,12 +67,20 @@
     q('#excList').onclick = event => {
       const button = event.target.closest('[data-open-exc]');
       if (button) safe(() => openExcursion(button.dataset.openExc));
+      const remove = event.target.closest('[data-delete-exc]');
+      if (remove) safe(() => deleteExcursion(remove.dataset.deleteExc));
     };
     q('#excTeams').onclick = event => {
       const qr = event.target.closest('[data-qr-team]');
       if (qr) showQr(qr.dataset.qrTeam);
       const reset = event.target.closest('[data-reset-team]');
       if (reset && window.confirm('PIN neu erstellen? Der bisherige PIN und alle bestehenden Team-Sitzungen werden ungültig.')) safe(() => resetPin(reset.dataset.resetTeam));
+      const addMember = event.target.closest('[data-add-member]');
+      if (addMember) safe(() => addMemberToTeam(addMember.dataset.addMember));
+      const removeMember = event.target.closest('[data-remove-member]');
+      if (removeMember) safe(() => removeMemberFromTeam(removeMember.dataset.removeMember, Number(removeMember.dataset.memberIndex)));
+      const deleteTeamButton = event.target.closest('[data-delete-team]');
+      if (deleteTeamButton) safe(() => deleteTeam(deleteTeamButton.dataset.deleteTeam));
     };
     q('#excJoinId').value = joinParams.get('excursion') || '';
     q('#excJoinTeam').value = joinParams.get('team') || '';
@@ -113,7 +121,7 @@
     status(`${state.excursions.length} Exkursion(en).`);
   }
   function renderExcursions() {
-    q('#excList').innerHTML = state.excursions.map(item => `<div class="exc-card"><strong>${esc(item.title)}</strong><br>${esc(item.datasetName)} · ${item.teamCount} Teams<br><button class="btn" data-open-exc="${esc(item.id)}">Teams verwalten</button></div>`).join('') || '<p>Noch keine Exkursionen.</p>';
+    q('#excList').innerHTML = state.excursions.map(item => `<div class="exc-card"><strong>${esc(item.title)}</strong><br>${esc(item.datasetName)} · ${item.teamCount} Teams<br><button class="btn" data-open-exc="${esc(item.id)}">Teams verwalten</button><button class="btn" data-delete-exc="${esc(item.id)}">Exkursion löschen</button></div>`).join('') || '<p>Noch keine Exkursionen.</p>';
   }
   async function createExcursion() {
     const r = await request('excursion-create', { title: q('#excTitle').value, datasetName: q('#excDataset').value });
@@ -150,7 +158,58 @@
     status('Team angelegt. PIN bitte sicher an die Gruppe weitergeben – sie wird nicht erneut angezeigt.');
   }
   function renderTeams() {
-    q('#excTeams').innerHTML = state.current.teams.map(team => `<div class="exc-card"><strong>${esc(team.name)}</strong> (${team.members.length} Mitglieder)<br>${team.members.map(m=>`${esc(m.firstName)} ${esc(m.lastInitial)}.`).join(', ')}<br><button class="btn" data-qr-team="${esc(team.id)}">QR-Code</button><button class="btn" data-reset-team="${esc(team.id)}">PIN neu vergeben</button><div id="excQr-${esc(team.id)}"></div></div>`).join('') || '<p>Noch keine Teams.</p>';
+    q('#excTeams').innerHTML = state.current.teams.map(team => `<div class="exc-card"><strong>${esc(team.name)}</strong> (${team.members.length} Mitglieder)<br>${team.members.map((m,i)=>`<span>${esc(m.firstName)} ${esc(m.lastInitial)}. <button class="btn" data-remove-member="${esc(team.id)}" data-member-index="${i}" aria-label="${esc(m.firstName)} ${esc(m.lastInitial)}. entfernen">Entfernen</button></span>`).join('<br>')}<br><button class="btn" data-add-member="${esc(team.id)}">Mitglied hinzufügen</button><button class="btn" data-qr-team="${esc(team.id)}">QR-Code</button><button class="btn" data-reset-team="${esc(team.id)}">PIN neu vergeben</button><button class="btn" data-delete-team="${esc(team.id)}">Team löschen</button><div id="excQr-${esc(team.id)}"></div></div>`).join('') || '<p>Noch keine Teams.</p>';
+  }
+  function currentTeam(teamId) {
+    const team = state.current?.teams.find(t => t.id === teamId);
+    if (!team) throw new Error('Team nicht gefunden. Bitte Exkursion erneut laden.');
+    return team;
+  }
+  async function membershipUpdated(action, teamId, data, message) {
+    const excursionId = state.current.id;
+    const result = await request(action, { excursionId, teamId, ...data });
+    await openExcursion(excursionId);
+    showQr(teamId, result.pin);
+    status(message + ' Alte Team-PIN und sämtliche bisherigen Team-Sitzungen sind gesperrt. Die neue PIN wird nur jetzt angezeigt.');
+  }
+  async function addMemberToTeam(teamId) {
+    const team = currentTeam(teamId);
+    if (team.members.length >= 30) throw new Error('Das Team hat bereits 30 Mitglieder.');
+    const firstName = window.prompt('Vorname des neuen Teammitglieds:');
+    if (firstName === null) return;
+    const lastInitial = window.prompt('Anfangsbuchstabe des Nachnamens:');
+    if (lastInitial === null) return;
+    if (!window.confirm('Mitglied hinzufügen? Dabei werden die bisherige Team-PIN und alle aktiven Team-Zugänge gesperrt. Die neue PIN muss an das Team verteilt werden.')) return;
+    await membershipUpdated('excursion-team-member-add', teamId, {member:{firstName,lastInitial}}, 'Mitglied hinzugefügt.');
+  }
+  async function removeMemberFromTeam(teamId, index) {
+    const team = currentTeam(teamId), member = team.members[index];
+    if (!member) throw new Error('Mitglied nicht gefunden.');
+    if (!window.confirm(`${member.firstName} ${member.lastInitial}. aus Team „${team.name}“ entfernen? Alle bisherigen Team-Zugänge und die Team-PIN werden gesperrt. Eine neue PIN wird erstellt.`)) return;
+    await membershipUpdated('excursion-team-member-remove', teamId, {memberIndex:index,member}, 'Mitglied entfernt.');
+  }
+  async function deleteTeam(teamId) {
+    const team = currentTeam(teamId);
+    const name = window.prompt(`Team „${team.name}“ endgültig löschen? Alle Team-Zugänge werden gesperrt. Zur Bestätigung den Teamnamen exakt eingeben:`);
+    if (name === null || name !== team.name) { if (name !== null) status('Löschvorgang abgebrochen: Teamname stimmt nicht überein.', true); return; }
+    if (!window.confirm(`Team „${team.name}“ mit ${team.members.length} Mitgliedern löschen und alle zugehörigen Zugänge sperren?`)) return;
+    const excursionId = state.current.id;
+    await request('excursion-team-delete', {excursionId,teamId,confirmName:name,confirmDeletion:true});
+    await openExcursion(excursionId);
+    const summary = state.excursions.find(e => e.id === excursionId);
+    if (summary) { summary.teamCount = state.current.teamCount; renderExcursions(); }
+    status(`Team „${team.name}“ gelöscht. QR-Link, PIN und bestehende Team-Sitzungen sind ungültig.`);
+  }
+  async function deleteExcursion(excursionId) {
+    const excursion = state.excursions.find(e => e.id === excursionId);
+    if (!excursion) throw new Error('Exkursion nicht mehr in der Liste.');
+    const title = window.prompt(`Exkursion „${excursion.title}“ und alle ${excursion.teamCount} Teams endgültig löschen? Zur Bestätigung den Exkursionsnamen exakt eingeben:`);
+    if (title === null || title !== excursion.title) { if (title !== null) status('Löschvorgang abgebrochen: Exkursionsname stimmt nicht überein.', true); return; }
+    if (!window.confirm(`Exkursion „${excursion.title}“ und ALLE zugehörigen Teams endgültig löschen? Sämtliche Team-Zugänge werden gesperrt. Der Referenzdatensatz bleibt erhalten.`)) return;
+    await request('excursion-delete', {excursionId,confirmTitle:title,confirmDeletion:true});
+    if (state.current?.id === excursionId) { state.current = null; q('#excDetail').hidden = true; }
+    await loadList();
+    status(`Exkursion „${excursion.title}“ mit allen Teams gelöscht. Referenzdatensatz unverändert.`);
   }
   function showQr(teamId, pin = '') {
     const element = document.getElementById('excQr-'+teamId);
@@ -183,7 +242,15 @@
     renderSession(r);
     status('Teamzugang aktiv. Beobachtungen und Uploads folgen mit Ausbaupaket 2.');
   }
-  async function restoreSession() { const r = await request('excursion-team-session', {}, state.teamToken); renderSession(r); }
+  async function restoreSession() {
+    try { const r = await request('excursion-team-session', {}, state.teamToken); renderSession(r); }
+    catch (error) {
+      state.teamToken = '';
+      sessionStorage.removeItem('farbatlasStudentTeamV1');
+      renderSession();
+      status('Der bisherige Teamzugang ist nicht mehr gültig. Bitte mit aktueller PIN anmelden.', true);
+    }
+  }
   function renderSession(r = null) {
     q('#excTeamSession').textContent = state.teamToken && r ? `Angemeldet: ${r.team.name} · ${r.excursion.title}` : 'Kein Team angemeldet.';
   }

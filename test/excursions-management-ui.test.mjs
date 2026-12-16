@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+
+const ui = await fs.readFile(new URL('../excursions-client.js', import.meta.url), 'utf8');
+const api = await fs.readFile(new URL('../netlify/functions/excursions.mjs', import.meta.url), 'utf8');
+
+test('management UI provides explicit member, team and excursion actions', () => {
+  for (const action of ['add-member','remove-member','delete-team','delete-exc']) {
+    assert.ok(ui.includes(`data-${action}`), `${action} button/action missing`);
+  }
+  for (const action of ['excursion-team-member-add','excursion-team-member-remove','excursion-team-delete','excursion-delete']) {
+    assert.ok(ui.includes(`'${action}'`));
+    assert.ok(api.includes(`'${action}'`));
+  }
+  assert.match(ui, /confirmDeletion:true/g);
+  assert.match(ui, /window\.confirm/);
+  assert.match(ui, /window\.prompt/);
+  assert.match(ui, /showQr\(teamId, result\.pin\)/);
+});
+
+test('team management does not call reference dataset mutation endpoints', () => {
+  assert.doesNotMatch(api, /getStore\(DATASETS\)\.set|\.delete\(datasetKey\(/);
+  assert.doesNotMatch(ui, /'delete-dataset'|'save-dataset'/);
+});

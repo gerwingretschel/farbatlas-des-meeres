@@ -48,7 +48,7 @@ async function leader(req) {
 const excursionKey = id => 'excursion-' + validateId(id);
 async function getExcursion(store, id) {
   const item = await store.getWithMetadata(excursionKey(id), { type: 'json', consistency: 'strong' });
-  if (!item) throw new ExcursionError('Exkursion nicht gefunden.', 404);
+  if (!item || item.data.deletedAt) throw new ExcursionError('Exkursion nicht gefunden.', 404);
   return item;
 }
 async function editableExcursion(req, store, id) {
@@ -87,7 +87,7 @@ export default async req => {
       const entry = await getExcursion(store, body.excursionId);
       const teamId = validateId(body.teamId);
       const team = entry.data.teams.find(t => t.id === teamId);
-      if (!team) throw new ExcursionError('Team nicht gefunden.', 404);
+      if (!team || entry.data.deletedAt) throw new ExcursionError('Team nicht gefunden.', 404);
       return respond({ title: entry.data.title, teamName: team.name });
     }
     if (body.action === 'excursion-team-login') {
@@ -95,7 +95,7 @@ export default async req => {
       await throttleLogin(req, id, teamId, 'check');
       const entry = await getExcursion(store, id);
       const team = entry.data.teams.find(t => t.id === teamId);
-      const good = team && verifyPin(body.pin, team);
+      const good = !entry.data.deletedAt && team && team.members.length > 0 && verifyPin(body.pin, team);
       if (!good) { await throttleLogin(req, id, teamId, 'failure'); throw new ExcursionError('Team/PIN ungültig.', 401); }
       await throttleLogin(req, id, teamId, 'success');
       return respond({ token: token({ role: 'studentTeam', excursionId: id, teamId, tokenVersion: team.tokenVersion }),
@@ -106,7 +106,7 @@ export default async req => {
       if (claims?.role !== 'studentTeam') throw new ExcursionError('Team-Anmeldung erforderlich.', 401);
       const entry = await getExcursion(store, claims.excursionId);
       const team = entry.data.teams.find(t => t.id === claims.teamId);
-      if (!team || team.tokenVersion !== claims.tokenVersion) throw new ExcursionError('Team-Zugang nicht mehr gültig.', 401);
+      if (!team || !team.members.length || team.tokenVersion !== claims.tokenVersion) throw new ExcursionError('Team-Zugang nicht mehr gültig.', 401);
       return respond({ team: { id: team.id, name: team.name }, excursion: { id: entry.data.id, title: entry.data.title }, status: 'bereit' });
     }
     if (body.action === 'excursion-list') {
@@ -119,7 +119,7 @@ export default async req => {
         cursor = page.cursor || null;
       } while (cursor);
       const entries = await Promise.all(allKeys.map(key => store.get(key, { type: 'json', consistency: 'strong' }))); 
-      return respond({ excursions: entries.filter(Boolean).filter(e => {
+      return respond({ excursions: entries.filter(e => e && !e.deletedAt).filter(e => {
         try { assertDatasetAssigned(actor, e.datasetName); return true; } catch { return false; }
       }).map(e => publicExcursion(e)) });
     }
@@ -166,6 +166,75 @@ export default async req => {
         return { item, value: publicTeam(team) };
       });
       return respond({ team: result, pin });
+    }
+    if (body.action === 'excursion-team-member-add') {
+      await editableExcursion(req, store, body.excursionId);
+      const member = cleanMembers([body.member])[0];
+      const teamId = validateId(body.teamId), pin = createPin(), credentials = hashPin(pin);
+      const result = await mutate(store, body.excursionId, item => {
+        const team = item.teams.find(t => t.id === teamId);
+        if (!team) throw new ExcursionError('Team nicht gefunden.', 404);
+        if (team.members.length >= 30) throw new ExcursionError('Höchstens 30 Mitglieder pro Team.');
+        if (team.members.some(m => m.firstName === member.firstName && m.lastInitial === member.lastInitial)) {
+          throw new ExcursionError('Dieses Mitglied ist bereits im Team.', 409);
+        }
+        team.members.push(member);
+        Object.assign(team, credentials, { tokenVersion: team.tokenVersion + 1 });
+        return { item, value: publicTeam(team) };
+      });
+      return respond({ team: result, pin });
+    }
+    if (body.action === 'excursion-team-member-remove') {
+      await editableExcursion(req, store, body.excursionId);
+      const teamId = validateId(body.teamId);
+      const index = body.memberIndex;
+      if (!Number.isInteger(index) || index < 0 || index >= 30) throw new ExcursionError('Ungültige Mitgliederposition.');
+      const member = cleanMembers([body.member])[0];
+      const pin = createPin(), credentials = hashPin(pin);
+      const result = await mutate(store, body.excursionId, item => {
+        const team = item.teams.find(t => t.id === teamId);
+        if (!team) throw new ExcursionError('Team nicht gefunden.', 404);
+        const existing = team.members[index];
+        if (!existing || existing.firstName !== member.firstName || existing.lastInitial !== member.lastInitial) {
+          throw new ExcursionError('Mitgliederliste wurde geändert. Bitte erneut laden.', 409);
+        }
+        if (team.members.length === 1) throw new ExcursionError('Letztes Mitglied: bitte das Team vollständig löschen.');
+        team.members.splice(index, 1);
+        Object.assign(team, credentials, { tokenVersion: team.tokenVersion + 1 });
+        return { item, value: publicTeam(team) };
+      });
+      return respond({ team: result, pin });
+    }
+    if (body.action === 'excursion-team-delete') {
+      await editableExcursion(req, store, body.excursionId);
+      const teamId = validateId(body.teamId);
+      const confirmation = cleanLabel(body.confirmName, 'Bestätigter Teamname', 24);
+      if (body.confirmDeletion !== true) throw new ExcursionError('Löschbestätigung erforderlich.');
+      await mutate(store, body.excursionId, item => {
+        const index = item.teams.findIndex(t => t.id === teamId);
+        if (index === -1) throw new ExcursionError('Team nicht gefunden.', 404);
+        if (item.teams[index].name !== confirmation) throw new ExcursionError('Teamname stimmt nicht überein.', 409);
+        item.teams.splice(index, 1);
+        return { item, value: true };
+      });
+      return respond({ deleted: true });
+    }
+    if (body.action === 'excursion-delete') {
+      await editableExcursion(req, store, body.excursionId);
+      const id = validateId(body.excursionId);
+      const confirmation = cleanLabel(body.confirmTitle, 'Bestätigter Exkursionsname', 80);
+      if (body.confirmDeletion !== true) throw new ExcursionError('Löschbestätigung erforderlich.');
+      // First revoke all team sessions atomically; deletion is performed only after the
+      // revocation CAS. A deleted tombstone stays safe if the final delete fails.
+      await mutate(store, id, item => {
+        if (item.title !== confirmation) throw new ExcursionError('Exkursionsname stimmt nicht überein.', 409);
+        item.teams = [];
+        item.deletedAt = new Date().toISOString();
+        return { item, value: true };
+      });
+      // A failed physical deletion leaves a hidden, inaccessible tombstone.
+      await store.delete(excursionKey(id));
+      return respond({ deleted: true });
     }
     throw new ExcursionError('Unbekannte Aktion.', 400);
   } catch (error) {
