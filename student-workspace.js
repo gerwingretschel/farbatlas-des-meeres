@@ -25,6 +25,7 @@
   const remove=(store,k)=>transact(store,'readwrite',o=>o.delete(k));
   const all=store=>transact(store,'readonly',o=>o.getAll());
   const status=(s,error=false)=>{const el=$('#studentStatus');if(el){el.textContent=s;el.style.color=error?'#9d2929':'#145e48';}};
+  const syncProgress=(s,error=false)=>{const el=$('#studentSyncProgress');if(el){el.textContent=s;el.style.color=error?'#9d2929':'#145e48';}status(s,error);};
   function revokeUrls(){for(const url of state.urls)URL.revokeObjectURL(url);state.urls.clear();}
   function urlFor(blob){const url=URL.createObjectURL(blob);state.urls.add(url);return url;}
   async function request(action,data={},bearer=token()) {
@@ -125,24 +126,32 @@
     if(!state.scope||state.busy)return;
     const originalScope=state.scope;
     state.busy=true;$('#studentSync').disabled=true;
+    syncProgress('Teamzugang wird geprüft …');
     try {
       await refreshIdentity();
       if(state.scope!==originalScope)throw new Error('Teamidentität wurde geändert. Keine fremden Uploads versendet.');
       const rows=(await all(STORE)).filter(x=>x.scope===originalScope&&x.status!=='synchronisiert');
-      let done=0;
-      for(const row of rows){
-        const current=await get(STORE,row.id);if(!current||current.scope!==originalScope||current.status==='synchronisiert')continue;
+      let done=0,failed=0;
+      if(!rows.length)syncProgress('Keine ausstehenden Uploads. Die lokal gespeicherten Bestimmungen bleiben auf diesem Gerät.');
+      for(let index=0;index<rows.length;index++){
+        const row=rows[index],label=row.taxonomy?.de||row.taxonomy?.species||row.taxonomy?.genus||row.taxonomy?.group||'Bestimmung';
+        const current=await get(STORE,row.id);if(!current||current.scope!==originalScope||current.status==='synchronisiert'){syncProgress(`${index+1}/${rows.length}: Eintrag bereits verarbeitet.`);continue;}
+        syncProgress(`${index+1}/${rows.length}: „${label}“ wird synchronisiert …`);
         if(row.status==='zu-löschen'){
-          await request('observation-delete',{id:row.id,expectedRevision:row.revision});await remove(STORE,row.id);done++;continue;
+          await request('observation-delete',{id:row.id,expectedRevision:row.revision});await remove(STORE,row.id);done++;
+          syncProgress(`${index+1}/${rows.length}: Löschung übertragen.`);
+          continue;
         }
         try {
           const result=row.revision ? await request('observation-update',{id:row.id,expectedRevision:row.revision,taxonomy:row.taxonomy,description:row.description})
             : await request('observation-create',{id:row.id,photo:await encode(row.blob),taxonomy:row.taxonomy,description:row.description});
           await put(STORE,row.id,{...row,revision:result.observation.revision,status:'synchronisiert',error:''});done++;
-        } catch(error){await put(STORE,row.id,{...row,status:error.status===409?'Konflikt':'Fehler',error:error.message});if(error.status===401||error.status===403)break;}
+          syncProgress(`${index+1}/${rows.length}: „${label}“ übertragen; lokale Kopie bleibt erhalten.`);
+        } catch(error){failed++;await put(STORE,row.id,{...row,status:error.status===409?'Konflikt':'Fehler',error:error.message});syncProgress(`${index+1}/${rows.length}: „${label}“ fehlgeschlagen: ${error.message}`,true);if(error.status===401||error.status===403)break;}
       }
-      status(`${done} Beobachtung(en) synchronisiert. Fehler bleiben lokal erhalten.`);
-    }catch(error){status('Synchronisierung unterbrochen: '+error.message+' · Daten bleiben lokal.',true);}
+      const localCount=(await all(STORE)).filter(x=>x.scope===originalScope).length;
+      syncProgress(`${done} Eintrag/Einträge verarbeitet, ${failed} fehlgeschlagen. ${localCount} Bestimmung(en) bleiben auf diesem Gerät gespeichert.`,Boolean(failed));
+    }catch(error){syncProgress('Synchronisierung unterbrochen: '+error.message+' · Lokale Bestimmungen bleiben erhalten.',true);}
     finally{state.busy=false;await renderQueue();}
   }
   function referenceRecord(ref){
@@ -272,7 +281,7 @@
         <small id="studentRefCount">Noch keine Referenzen vorbereitet</small>
       </div>
       <div class="student-fields"><label>Stufe <select id="studentLevel"><option value="unbestimmt">Unbestimmt</option><option value="gruppe">Gruppe</option><option value="familie">Familie</option><option value="gattung">Gattung</option><option value="art">Art</option></select></label><label>Gruppe <input id="studentGroup" maxlength="100"></label><label>Familie <input id="studentFamily" maxlength="100"></label><label>Gattung <input id="studentGenus" maxlength="100"></label><label>Art <input id="studentSpecies" maxlength="100"></label><label>Deutscher Name <input id="studentDe" maxlength="100"></label><label>Englischer Name <input id="studentEn" maxlength="100"></label><label>Sicherheit <select id="studentConfidence"><option value="unsicher">Unsicher</option><option value="wahrscheinlich">Wahrscheinlich</option><option value="sicher">Sicher</option></select></label></div><label>Beobachtungsnotiz <textarea id="studentNote" maxlength="500" rows="2"></textarea></label>
-      <div class="student-row"><button id="studentSave" class="btn primary">Lokal speichern</button><button id="studentSync" class="btn good">Ausstehende Uploads synchronisieren</button></div><h4>Auf diesem Gerät gespeicherte Bestimmungen</h4><p id="studentPending"></p><p><small>Nur komprimierte Unterrichtsbilder (max. 400 KB). Daten verbleiben bis zur erfolgreichen Synchronisierung auf diesem Gerät. Vor Gerätewechsel synchronisieren. Referenzatlas wird niemals überschrieben.</small></p><button id="studentLoadMy" class="btn">Meine Teambeobachtungen vom Server laden</button><div id="studentQueue"></div></div>`;
+      <div class="student-row"><button id="studentSave" class="btn primary">Lokal speichern</button><button id="studentSync" class="btn good">Ausstehende Uploads synchronisieren</button></div><p id="studentSyncProgress" role="status" aria-live="polite"></p><h4>Auf diesem Gerät gespeicherte Bestimmungen</h4><p id="studentPending"></p><p><small>Nur komprimierte Unterrichtsbilder (max. 400 KB). Daten verbleiben bis zur erfolgreichen Synchronisierung auf diesem Gerät. Vor Gerätewechsel synchronisieren. Referenzatlas wird niemals überschrieben.</small></p><button id="studentLoadMy" class="btn">Meine Teambeobachtungen vom Server laden</button><div id="studentQueue"></div></div>`;
     const style=document.createElement('style');style.textContent='.student-workspace{display:grid;gap:10px;min-width:0;max-width:100%}.student-workspace label{display:grid;gap:4px}.student-workspace input,.student-workspace textarea,.student-workspace select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:9px;border:1px solid #a4ced2;border-radius:8px}.student-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0;max-width:100%}.student-compare figure{margin:0;min-width:0}.student-compare img{width:100%;min-width:0;height:220px;object-fit:contain;background:#e4f0f2}.student-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0;max-width:100%}.student-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;min-width:0;max-width:100%}.student-card{display:grid;grid-template-columns:100px 1fr;gap:12px;border:1px solid #a4ced2;border-radius:10px;padding:10px;margin:8px 0}.student-card img{width:100px;height:100px;object-fit:contain}.student-row>*{box-sizing:border-box;min-width:0;max-width:100%}.student-row select{flex:1 1 100%;width:100%}.student-row button{white-space:normal;overflow-wrap:anywhere}.student-reference-tools{display:grid;gap:8px;min-width:0;max-width:100%}.student-reference-carousel{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;gap:8px;align-items:center;min-width:0;max-width:100%;touch-action:pan-y}.student-reference-carousel figure{min-width:0;margin:0;text-align:center}.student-reference-carousel img{width:100%;height:auto;max-height:min(45vh,360px);min-height:0;object-fit:contain;border-radius:8px}.student-reference-carousel figcaption{font-weight:650;overflow-wrap:anywhere}.student-reference-carousel small{display:block;color:#56727a}.student-reference-carousel button{min-width:42px;min-height:44px}.student-reference-empty{grid-column:1/-1;text-align:center;padding:12px;color:#56727a}@media(max-width:520px){.student-compare,.student-fields{grid-template-columns:minmax(0,1fr)}}';style.textContent+='.student-compare>figure img{height:min(45vh,360px);min-height:180px}@media(max-width:520px) and (orientation:landscape){.student-compare{grid-template-columns:repeat(2,minmax(0,1fr))}}';document.head.append(style);
     $('.access-stack').prepend(panel);$('.access-stack').prepend(button);
     button.onclick=()=>{panel.classList.remove('hidden');safe(refreshIdentity);};$('#studentClose').onclick=()=>panel.classList.add('hidden');$('#studentCheck').onclick=()=>safe(refreshIdentity);

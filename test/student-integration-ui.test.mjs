@@ -74,3 +74,11 @@ test('Reference viewer omits offline-cache buttons but keeps taxonomy transfer',
  assert.doesNotMatch(src,/studentShowReference|studentCacheAll|Dieses Referenzbild offline merken|Alle kleinen Referenzbilder offline vorbereiten/);
  assert.match(src,/id="studentCopyReference"/);
 });
+test('Synchronization reports per-entry progress and retains successful local entries',()=>{
+ const sync=src.slice(src.indexOf('async function synchronize()'),src.indexOf('function referenceRecord()'));
+ assert.match(src,/id="studentSyncProgress" role="status" aria-live="polite"/);
+ assert.match(sync,/syncProgress\(`\$\{index\+1\}\/\$\{rows\.length\}: .* wird synchronisiert/);
+ assert.match(sync,/status:'synchronisiert',error:''/);
+ assert.match(sync,/const localCount=\(await all\(STORE\)\)\.filter\(x=>x\.scope===originalScope\)\.length/);
+ assert.match(sync,/bleiben auf diesem Gerät gespeichert/);
+});
