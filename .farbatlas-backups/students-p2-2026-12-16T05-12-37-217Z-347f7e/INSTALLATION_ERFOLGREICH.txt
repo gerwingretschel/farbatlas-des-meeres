@@ -1,0 +1,2 @@
+Ausbaupaket 2 installiert. Gezielte Tests: 26.
+Kein Git-Befehl, kein Branch.

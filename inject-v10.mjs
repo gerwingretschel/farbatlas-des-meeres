@@ -9,6 +9,7 @@ const scripts = [
   '<script src="/course-leader-client.js"></script>',
   '<script src="/vendor/farbatlas-qr.js"></script>',
   '<script src="/excursions-client.js"></script>',
+  '<script src="/student-workspace.js"></script>',
   '<script src="/image-compression-client.js"></script>',
   '<script src="/learning-materials-viewer.js"></script>',
   '<script src="/learning-materials-client.js"></script>',

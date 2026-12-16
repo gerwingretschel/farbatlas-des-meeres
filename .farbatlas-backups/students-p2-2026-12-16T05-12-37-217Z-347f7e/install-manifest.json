@@ -1,0 +1,24 @@
+{
+  "package": "Farbatlas Students Ausbaupaket 2",
+  "installedAt": "2026-12-16T05:12:37.446Z",
+  "project": "/Volumes/Extreme SSD/farbatlas-des-meeres",
+  "existingFilesBackedUp": [
+    "inject-v10.mjs",
+    "farbatlas-sw.js",
+    "index.html"
+  ],
+  "createdFiles": [
+    "student-workspace.js",
+    "netlify/functions/student-observations.mjs",
+    "netlify/functions/lib/student-observation-utils.mjs",
+    "test/student-observations.test.mjs",
+    "test/student-integration-ui.test.mjs"
+  ],
+  "modifiedFiles": [
+    "inject-v10.mjs",
+    "farbatlas-sw.js",
+    "index.html"
+  ],
+  "indexBuild": true,
+  "instructions": "Dateien in diesem Verzeichnis sind Sicherungskopien. Bei fehlgeschlagenen Tests wird automatisch zurückgesetzt."
+}
