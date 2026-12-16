@@ -31,3 +31,7 @@ test('Mobile photo input allows choosing existing library images as well as came
  assert.match(src,/type="file" accept="image\/jpeg,image\/png,image\/webp"/);
  assert.doesNotMatch(src,/<input id="studentFile"[^>]*\bcapture(?:=|\s|>)/);
 });
+test('Student workspace controls stay within narrow mobile viewports',()=>{
+ assert.match(src,/\.student-row select\{flex:1 1 100%;width:100%\}/);
+ assert.match(src,/@media\(max-width:520px\)\{\.student-compare,\.student-fields\{grid-template-columns:minmax\(0,1fr\)\}\}/);
+});
