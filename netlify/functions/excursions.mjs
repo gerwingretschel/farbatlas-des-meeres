@@ -1,4 +1,3 @@
-// Ausbaupaket 1: Isolierte Exkursionsverwaltung; Referenzdatensätze bleiben unangetastet.
 import { getStore } from '@netlify/blobs';
 import crypto from 'node:crypto';
 import { datasetKey, userKey } from './lib/course-utils.mjs';

@@ -1,4 +1,3 @@
-// Ausbaupaket 2: Eigene Teambeobachtungen; keinerlei Änderungen am Referenzatlas.
 import { getStore } from '@netlify/blobs';
 import crypto from 'node:crypto';
 import { ExcursionError } from './lib/excursion-utils.mjs';

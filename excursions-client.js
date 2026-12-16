@@ -1,4 +1,3 @@
-/* Farbatlas Students – Ausbaupaket 1: Exkursionsräume, Teams und QR/PIN-Anmeldung */
 (() => {
   'use strict';
   const q = s => document.querySelector(s);
@@ -25,7 +24,7 @@
       <button id="excToggle" class="access-toggle" style="background:#0b617e">🧭 Exkursion &amp; Teams</button>
       <section id="excPanel" class="access-panel hidden"><div class="access-card">
         <h3>Exkursionsverwaltung</h3>
-        <p>Referenzatlas und Team-Arbeitsräume bleiben getrennt. Paket 1 verwaltet nur den Teamzugang.</p>
+        <p>Der Referenzatlas bleibt unverändert. Hier werden Exkursionsräume und Teamzugänge verwaltet.</p>
         <div id="excManager" hidden>
           <h4>Neuen Exkursionsraum anlegen</h4>
           <label class="exc-label">Exkursionsname <input id="excTitle" maxlength="80" placeholder="z. B. Meeresexkursion Pula"></label>
@@ -292,7 +291,7 @@
     sessionStorage.setItem('farbatlasStudentTeamV1', r.token);
     q('#excJoinPin').value='';
     renderSession(r);
-    status('Teamzugang aktiv. Beobachtungen und Uploads folgen mit Ausbaupaket 2.');
+    status('Teamzugang aktiv.');
   }
   async function restoreSession() {
     try { const r = await request('excursion-team-session', {}, state.teamToken); renderSession(r); }

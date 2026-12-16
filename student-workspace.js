@@ -1,4 +1,3 @@
-/* Farbatlas Students – Ausbaupaket 2: eigenständiger, offlinefähiger Schülerarbeitsplatz. */
 (() => {
   'use strict';
   const DB='farbatlas-students-p2-v1', STORE='queue', REF='references', SESSION='farbatlasStudentP2Scope';
@@ -264,7 +263,7 @@
     if($('#studentToggle')||!$('.access-stack'))return;
     const button=document.createElement('button');button.id='studentToggle';button.className='access-toggle';button.style.background='#176b55';button.textContent='🔬 Schülerarbeitsplatz';
     const panel=document.createElement('section');panel.id='studentPanel';panel.className='access-panel hidden';
-    panel.innerHTML=`<div class="access-card student-workspace"><h3>Schülerarbeitsplatz · Ausbaupaket 2</h3><p id="studentIdentity">Bitte als Schülerteam anmelden.</p><button class="btn" id="studentCheck">Teamzugang prüfen</button><div id="studentStatus" role="status" aria-live="polite"></div>
+    panel.innerHTML=`<div class="access-card student-workspace"><h3>Schülerarbeitsplatz</h3><p id="studentIdentity">Bitte als Schülerteam anmelden.</p><button class="btn" id="studentCheck">Teamzugang prüfen</button><div id="studentStatus" role="status" aria-live="polite"></div>
       <h4>Eigenes Foto &amp; Beobachtung</h4><input id="studentEditId" type="hidden"><label>Foto aufnehmen oder auswählen <input id="studentFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
       <div class="student-compare"><figure><img id="studentOwn" alt="Eigenes Foto"><figcaption>Eigenes Foto</figcaption></figure>
         <div id="studentReferenceCarousel" class="student-reference-carousel" tabindex="0" aria-label="Referenzbilder durchblättern" hidden>
