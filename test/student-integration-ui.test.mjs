@@ -62,6 +62,8 @@ test('Multiple determinations are saved locally and each scoped entry can be edi
  assert.match(save,/id:previous\?\.id\|\|id\(\)/);
  assert.match(save,/await put\(STORE,item\.id,item\)/);
  assert.doesNotMatch(save,/request\(/);
+ assert.match(save,/previous\?\.blob\|\|state\.draftPhoto/);
+ assert.match(save,/clearFields\(\{keepPhoto:true\}\)/);
  assert.match(queue,/const rows=\(await all\(STORE\)\)\.filter\(x=>x\.scope===key\(\)\)/);
  assert.match(queue,/state\.items=rows/);
  assert.match(queue,/Bestimmung bearbeiten/);

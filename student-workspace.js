@@ -5,7 +5,7 @@
   const $ = s => document.querySelector(s);
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const token=()=>sessionStorage.getItem('farbatlasStudentTeamV1')||'';
-  const state={identity:null,items:[],references:[],selected:-1,busy:false,urls:new Set(),scope:'',referenceIndex:0,currentReference:null,referenceLoadId:0,referenceObjectUrl:''};
+  const state={identity:null,items:[],references:[],selected:-1,busy:false,urls:new Set(),scope:'',referenceIndex:0,currentReference:null,referenceLoadId:0,referenceObjectUrl:'',draftPhoto:null};
   const key=()=>state.scope;
   const id=()=>crypto.randomUUID();
   function openDb() { return new Promise((resolve,reject)=>{
@@ -73,7 +73,7 @@
     return {level,confidence:$('#studentConfidence').value,...Object.fromEntries(fields.map(k=>[k,$('#student'+k[0].toUpperCase()+k.slice(1)).value.trim()]))};
   }
   function setTaxonomy(t){for(const k of ['group','family','genus','species','de','en'])$('#student'+k[0].toUpperCase()+k.slice(1)).value=t[k]||'';$('#studentLevel').value=t.level||'unbestimmt';$('#studentConfidence').value=t.confidence||'unsicher';}
-  function clearFields(){setTaxonomy({});$('#studentNote').value='';$('#studentFile').value='';}
+  function clearFields({keepPhoto=false}={}){setTaxonomy({});$('#studentNote').value='';$('#studentFile').value='';if(!keepPhoto){state.draftPhoto=null;$('#studentOwn').removeAttribute('src');}}
   async function renderQueue(){
     const rows=(await all(STORE)).filter(x=>x.scope===key());
     state.items=rows;
@@ -88,7 +88,7 @@
       const title=taxonomy.de||taxonomy.species||taxonomy.genus||taxonomy.family||taxonomy.group||'Unbestimmt';
       const classification=[taxonomy.group,taxonomy.family,taxonomy.genus,taxonomy.species].filter(Boolean).join(' · ');
       const info=document.createElement('div');info.innerHTML=`<b>${esc(title)}</b>${classification?`<br><small>${esc(classification)}</small>`:''}<br><small>${esc(row.status)} · ${esc(row.error||'')}</small>`;
-      const use=document.createElement('button');use.className='btn';use.textContent='Bestimmung bearbeiten';use.onclick=()=>{state.selected=rows.findIndex(x=>x.id===row.id);$('#studentEditId').value=row.id;setTaxonomy(row.taxonomy);$('#studentNote').value=row.description||'';$('#studentOwn').src=urlFor(row.blob);status('Bestimmung bearbeiten und lokal speichern.');};
+      const use=document.createElement('button');use.className='btn';use.textContent='Bestimmung bearbeiten';use.onclick=()=>{state.selected=rows.findIndex(x=>x.id===row.id);$('#studentEditId').value=row.id;$('#studentFile').value='';state.draftPhoto=row.blob;setTaxonomy(row.taxonomy);$('#studentNote').value=row.description||'';$('#studentOwn').src=urlFor(row.blob);status('Bestimmung bearbeiten und lokal speichern.');};
       const del=document.createElement('button');del.className='btn';del.textContent='Entfernen';del.onclick=()=>safe(async()=>{if(!await window.FarbatlasDialogs.confirm('Diese Beobachtung entfernen?'))return;
         if(row.revision){await put(STORE,row.id,{...row,status:'zu-löschen',error:''});}
         else await remove(STORE,row.id);
@@ -110,15 +110,16 @@
     if(!state.scope || cached?.token!==token())throw new Error('Team-Sitzung zuerst online prüfen oder zuletzt geprüfte Offline-Sitzung wiederherstellen.');
     const editId=$('#studentEditId').value;const previous=state.items.find(x=>x.id===editId);
     if(previous?.status==='zu-löschen')throw new Error('Beobachtung zum Löschen vorgemerkt.');
-    const file=$('#studentFile').files[0];if(!previous && !file)throw new Error('Foto auswählen oder aufnehmen.');
+    const file=$('#studentFile').files[0];if(!previous && !file && !state.draftPhoto)throw new Error('Foto auswählen oder aufnehmen.');
     status('Foto wird lokal komprimiert und gesichert …');
-    const blob=previous?.blob||await compress(file);
+    const blob=file?await compress(file):previous?.blob||state.draftPhoto;
+    state.draftPhoto=blob;
     const taxonomy=chosenTaxonomy();const now=new Date().toISOString();
     const item={id:previous?.id||id(),scope:key(),createdAt:previous?.createdAt||now,blob,taxonomy,description:$('#studentNote').value.trim().slice(0,500),revision:previous?.revision||0,status:previous?.revision?'geändert':'bereit',error:''};
     if(!taxonomy.level)taxonomy.level='unbestimmt';
     const required={gruppe:['group'],familie:['group','family'],gattung:['group','family','genus'],art:['group','family','genus','species']}[taxonomy.level]||[];
     if(required.some(k=>!taxonomy[k]))throw new Error('Bitte alle Felder der gewählten Bestimmungsstufe ausfüllen.');
-    await put(STORE,item.id,item);$('#studentEditId').value='';clearFields();$('#studentOwn').removeAttribute('src');await renderQueue();status('Lokal gespeichert, noch nicht synchronisiert. Sie können direkt die nächste Bestimmung erfassen.');
+    await put(STORE,item.id,item);$('#studentEditId').value='';clearFields({keepPhoto:true});await renderQueue();if(state.draftPhoto)$('#studentOwn').src=urlFor(state.draftPhoto);status('Lokal gespeichert, noch nicht synchronisiert. Das Foto bleibt für die nächste Bestimmung ausgewählt; Sie können es ersetzen.');
   }
   async function synchronize(){
     if(!state.scope||state.busy)return;
@@ -311,7 +312,7 @@
     carousel.addEventListener('keydown',event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();moveReference(event.key==='ArrowLeft'?-1:1);}});
     carousel.addEventListener('touchstart',event=>{touchStartX=event.changedTouches[0]?.clientX??null;},{passive:true});
     carousel.addEventListener('touchend',event=>{if(touchStartX===null)return;const delta=event.changedTouches[0]?.clientX-touchStartX;touchStartX=null;if(Math.abs(delta)>40)moveReference(delta<0?1:-1);},{passive:true});
-    $('#studentFile').onchange=()=>safe(async()=>{const file=$('#studentFile').files[0];if(!file)return;const blob=await compress(file);$('#studentOwn').src=urlFor(blob);status(`Foto vorbereitet: ${Math.round(blob.size/1024)} KB. Jetzt lokal speichern.`);});
+    $('#studentFile').onchange=()=>safe(async()=>{const file=$('#studentFile').files[0];if(!file)return;const blob=await compress(file);state.draftPhoto=blob;$('#studentOwn').src=urlFor(blob);status(`Foto vorbereitet: ${Math.round(blob.size/1024)} KB. Jetzt lokal speichern.`);});
     window.addEventListener('online',()=>{if(state.scope){status('Verbindung wieder verfügbar. Teamzugang und Warteschlange werden geprüft.');safe(synchronize);}});
     window.addEventListener('beforeunload',()=>{revokeUrls();if(state.referenceObjectUrl)URL.revokeObjectURL(state.referenceObjectUrl);});
     // Die Offline-Identität gilt nur für exakt dasselbe Teamtoken im selben Browser-Tab.
