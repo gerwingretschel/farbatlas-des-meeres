@@ -10,8 +10,9 @@
   style.textContent = `
     .top .menu-icon{position:relative;width:46px;height:46px;padding:10px;display:grid;place-items:center;flex:0 0 auto;background:#ffffff18;color:#fff;border:1px solid #ffffff3b}
     .top .menu-icon svg{width:24px;height:24px}
-    .top .menu-icon::after{content:attr(data-label);position:absolute;top:calc(100% + 8px);left:50%;transform:translate(-50%,-4px);padding:7px 10px;border-radius:8px;background:#062d40;color:#fff;font-size:14px;font-weight:700;line-height:1.2;white-space:nowrap;box-shadow:0 4px 12px #0004;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s,transform .15s,visibility .15s;z-index:20}
-    .top .menu-icon:hover::after,.top .menu-icon:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
+    .top .menu-icon::after{content:attr(data-label);position:absolute;top:calc(100% + 8px);right:0;transform:translateY(-4px);max-width:calc(100vw - 36px);padding:7px 10px;border-radius:8px;background:#062d40;color:#fff;font-size:14px;font-weight:700;line-height:1.2;white-space:normal;box-shadow:0 4px 12px #0004;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s,transform .15s,visibility .15s;z-index:20}
+    .top .menu-icon:hover::after,.top .menu-icon:focus-visible::after{opacity:1;visibility:visible;transform:translateY(0)}
+    @media(max-width:900px){.top .menu-icon::after{display:none}}
     .top .menu-icon[aria-current="page"]{background:#24bfd0;color:#062d40;border-color:#24bfd0}
     .top .menu-icon:focus-visible{outline:3px solid #24bfd0;outline-offset:2px}
     .page-scroll-top-wrap{display:flex;justify-content:center;margin:26px 0 8px}
