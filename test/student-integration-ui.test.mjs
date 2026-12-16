@@ -27,3 +27,7 @@ test('Workspace separates queue and reference stores, and preserves local data o
  assert.match(src,/const required=\{gruppe:/);
  assert.doesNotMatch(src,/sessionStorage\.setItem\([^\n]*photo/);
 });
+test('Mobile photo input allows choosing existing library images as well as camera capture',()=>{
+ assert.match(src,/type="file" accept="image\/jpeg,image\/png,image\/webp"/);
+ assert.doesNotMatch(src,/<input id="studentFile"[^>]*\bcapture(?:=|\s|>)/);
+});
