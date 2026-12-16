@@ -53,3 +53,6 @@ test('Reference image sits below the own photo, with preparation controls below 
  assert.ok(markup.indexOf('id="studentReferenceSearch"')>markup.indexOf('id="studentReferenceGroup"'));
  assert.match(src,/@media\(max-width:520px\) and \(orientation:landscape\)\{\.student-compare\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}\}/);
 });
+test('Reference images use their natural aspect ratio without a gray placeholder background',()=>{
+ assert.match(src,/\.student-reference-carousel img\{width:100%;height:auto;max-height:min\(45vh,360px\);min-height:0;object-fit:contain;border-radius:8px\}/);
+});
