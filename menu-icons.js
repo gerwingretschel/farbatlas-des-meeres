@@ -3,7 +3,8 @@
     atlas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M5 12c2.4-3.8 6.7-4.1 10-1.4l3-2.1v7l-3-2.1c-3.3 2.7-7.6 2.4-10-1.4Z"/><circle cx="8.5" cy="11.5" r=".55" fill="currentColor" stroke="none"/></svg>',
     learn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9Z"/><path d="M6 11v5c3.7 3 8.3 3 12 0v-5M22 9v6"/></svg>',
     help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.7 1.2c-.8 1.1-2.3 1.2-2.3 3M12 17h.01"/></svg>',
-    login: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.5 3-5.2 6.5-5.2s5.8 1.7 6.5 5.2M16 8h6m-2 0v3m-3-3v2"/></svg>'
+    login: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.5 3-5.2 6.5-5.2s5.8 1.7 6.5 5.2M16 8h6m-2 0v3m-3-3v2"/></svg>',
+    student: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="3"/><path d="M1.5 20v-1a5.5 5.5 0 0 1 11 0v1M14 10l4 2.5 4-2.5v9l-4 2-4-2zM18 12.5V21"/></svg>'
   };
 
   const style = document.createElement('style');
@@ -60,7 +61,9 @@
         ? 'learningMaterialsBtn'
         : isVisible('learning')
           ? 'learnBtn'
-          : 'atlasBtn';
+          : isVisible('atlas') && isVisible('studentPanel')
+            ? 'studentWorkspaceBtn'
+            : 'atlasBtn';
     document.querySelectorAll('.top .menu-icon').forEach((button) => {
       if (button.id === activeId) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
@@ -77,7 +80,7 @@
       updateActiveMenu();
       return;
     }
-    if (event.target.closest('.top .menu-icon, #materialsClose, #exit, #home, #helpClose') || event.target.id === 'helpModal') {
+    if (event.target.closest('.top .menu-icon, #studentToggle, #materialsClose, #exit, #home, #helpClose') || event.target.id === 'helpModal') {
       setTimeout(updateActiveMenu, 0);
     }
   }, true);
@@ -105,6 +108,28 @@
     button.dataset.label = label;
     button.setAttribute('aria-label', label);
     button.innerHTML = icon;
+  });
+
+  const studentButton = document.createElement('button');
+  studentButton.id = 'studentWorkspaceBtn';
+  studentButton.type = 'button';
+  studentButton.className = 'btn ghost menu-icon';
+  studentButton.dataset.label = 'Schülerarbeitsplatz';
+  studentButton.setAttribute('aria-label', 'Schülerarbeitsplatz');
+  studentButton.innerHTML = icons.student;
+  document.querySelector('#atlasBtn')?.insertAdjacentElement('afterend', studentButton);
+  studentButton.addEventListener('click', () => {
+    document.querySelector('#atlasBtn')?.click();
+    document.querySelector('#learningMaterials')?.classList.add('hidden');
+    document.querySelector('#helpModal')?.classList.add('hidden');
+    window.setTimeout(() => {
+      const panel = document.querySelector('#studentPanel');
+      const toggle = document.querySelector('#studentToggle');
+      if (!panel || !toggle) return;
+      if (panel.classList.contains('hidden')) toggle.click();
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      updateActiveMenu();
+    }, 0);
   });
 
   const login = document.createElement('a');
