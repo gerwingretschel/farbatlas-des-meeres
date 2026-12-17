@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const src=fs.readFileSync(new URL('../student-workspace.js',import.meta.url),'utf8');
 const excursions=fs.readFileSync(new URL('../excursions-client.js',import.meta.url),'utf8');
+const index=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const sw=fs.readFileSync(new URL('../farbatlas-sw.js',import.meta.url),'utf8');
 const installer=fs.readFileSync(new URL('../inject-v10.mjs',import.meta.url),'utf8');
 function context(){const handlers=new Map(),state={};const document={readyState:'loading',addEventListener:(name,fn)=>handlers.set(name,fn),querySelector:()=>null};
@@ -66,6 +67,21 @@ test('Press-and-hold magnifier supports own and reference photos and tracks poin
  assert.match(src,/addEventListener\('pointercancel',closeMagnifier/);
  assert.match(src,/magnifierImage\.style\.width=`\$\{frameWidth\*2\}px`/);
  assert.match(src,/magnifierImage\.style\.height=`\$\{frameHeight\*2\}px`/);
+});
+test('Reference dataset photos block context-menu copy/download and native dragging',()=>{
+ assert.match(src,/const referencePhotoSelector='#content \.photo img,#modalContent \.gallery-stage img\.full,#learnContent \.learn img,#studentReference,#studentMagnifier img\.reference-dataset-photo'/);
+ assert.match(src,/\['contextmenu','dragstart'\]\.forEach/);
+ assert.match(src,/event\.target\?\.closest\?\.\(referencePhotoSelector\)\)event\.preventDefault\(\)/);
+ assert.match(index,/-webkit-touch-callout:none/);
+ const handlers=context().handlers;
+ for(const type of ['contextmenu','dragstart']){
+  let prevented=false;
+  handlers.get(type)({target:{closest:()=>({})},preventDefault:()=>{prevented=true;}});
+  assert.equal(prevented,true);
+  prevented=false;
+  handlers.get(type)({target:{closest:()=>null},preventDefault:()=>{prevented=true;}});
+  assert.equal(prevented,false);
+ }
 });
 test('Reference image sits below the own photo, with preparation controls below both images',()=>{
  const markup=src.match(/panel\.innerHTML=`([\s\S]*?)`;/)?.[1];
