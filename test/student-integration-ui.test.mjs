@@ -98,6 +98,19 @@ test('Reference image sits below the own photo, with preparation controls below 
 test('Reference images use their natural aspect ratio without a gray placeholder background',()=>{
  assert.match(src,/\.student-reference-carousel img\{width:100%;height:auto;max-height:min\(45vh,360px\);min-height:0;object-fit:contain;border-radius:8px\}/);
 });
+test('Own observation preview keeps its natural aspect ratio without gray letterboxing',()=>{
+ assert.match(src,/\.student-compare img\{display:block;width:100%;min-width:0;height:auto;max-height:min\(45vh,360px\);min-height:0;margin-inline:auto;object-fit:contain;background:transparent\}/);
+ assert.doesNotMatch(src,/\.student-compare>figure img\{height:min\(45vh,360px\);min-height:180px\}/);
+});
+test('Empty own-photo preview shows a square image icon and hides it when a photo is set',()=>{
+ const markup=src.match(/panel\.innerHTML=`([\s\S]*?)`;/)?.[1];
+ assert.ok(markup);
+ assert.match(markup,/id="studentOwnPlaceholder" class="student-photo-placeholder"[^>]*>[\s\S]*?<svg/);
+ assert.ok(markup.indexOf('id="studentOwnPlaceholder"')<markup.indexOf('id="studentOwn"'));
+ assert.match(markup,/id="studentOwn" class="hidden"/);
+ assert.match(src,/\.student-photo-placeholder\{display:grid;place-items:center;aspect-ratio:1/);
+ assert.match(src,/function setOwnPhoto\(source=''\)[\s\S]*?placeholder\.classList\.add\('hidden'\)[\s\S]*?placeholder\.classList\.remove\('hidden'\)/);
+});
 test('Multiple determinations are saved locally and each scoped entry can be edited before sync',()=>{
  const save=src.slice(src.indexOf('async function save()'),src.indexOf('async function synchronize()'));
  const queue=src.slice(src.indexOf('async function renderQueue()'),src.indexOf('async function refreshIdentity()'));
