@@ -18,6 +18,15 @@
     if (title && title.textContent !== 'Datensatz laden') {
       title.textContent = 'Datensatz laden';
     }
+    const titleRow = animalsCard.querySelector('.group-title-row');
+    if (titleRow) {
+      titleRow.style.justifyContent = 'center';
+      titleRow.style.paddingRight = '0';
+    }
+    if (title) {
+      title.style.width = '100%';
+      title.style.textAlign = 'center';
+    }
     animalsCard.querySelector('.academic-link')?.remove();
     animalsCard.querySelector('.pill')?.remove();
   }
