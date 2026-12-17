@@ -59,7 +59,7 @@ test('Reference group filter offers All first, defaults to it and includes every
  assert.match(src,/if\(!group\)return state\.references/);
  assert.match(src,/else select\.value=''/);
 });
-test('Fullscreen press-and-hold magnifier supports both photos and tracks pointer movement',()=>{
+test('Fullscreen press-and-hold magnifier supports both photos with a magnifying cursor',()=>{
  assert.match(src,/\[panel\.querySelector\('#studentOwn'\),panel\.querySelector\('#studentReference'\)\]/);
  assert.match(src,/addEventListener\('pointerdown'/);
  assert.match(src,/addEventListener\('pointermove'/);
@@ -68,8 +68,8 @@ test('Fullscreen press-and-hold magnifier supports both photos and tracks pointe
  assert.match(src,/frameWidth=Math\.max\(1,window\.innerWidth\),frameHeight=Math\.max\(1,window\.innerHeight\)/);
  assert.match(src,/magnifierImage\.style\.width=`\$\{magnifiedWidth\}px`/);
  assert.match(src,/magnifierImage\.style\.height=`\$\{magnifiedHeight\}px`/);
- assert.match(src,/indicator\.textContent='🔍'/);
- assert.match(src,/student-compare img:hover\+\.student-magnifier-indicator\{opacity:1/);
+ assert.match(src,/\.student-compare img\{cursor:zoom-in/);
+ assert.doesNotMatch(src,/student-magnifier-indicator/);
 });
 test('Reference and own student photos block context-menu copy/download and native dragging',()=>{
  assert.match(src,/const protectedPhotoSelector='#content \.photo img,#modalContent \.gallery-stage img\.full,#learnContent \.learn img,#studentOwn,\.student-card img,#studentReference,#studentMagnifier img'/);
