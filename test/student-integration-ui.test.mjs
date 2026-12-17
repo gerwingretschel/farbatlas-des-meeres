@@ -63,8 +63,8 @@ test('Fullscreen press-and-hold magnifier supports both photos with a magnifying
  assert.match(src,/\[panel\.querySelector\('#studentOwn'\),panel\.querySelector\('#studentReference'\)\]/);
  assert.match(src,/addEventListener\('pointerdown'/);
  assert.match(src,/addEventListener\('pointermove'/);
- assert.match(src,/addEventListener\('pointerup',closeMagnifier/);
- assert.match(src,/addEventListener\('pointercancel',closeMagnifier/);
+ assert.match(src,/addEventListener\('pointerup',finishTouchGesture/);
+ assert.match(src,/addEventListener\('pointercancel',finishTouchGesture/);
  assert.match(src,/frameWidth=Math\.max\(1,window\.innerWidth\),frameHeight=Math\.max\(1,window\.innerHeight\)/);
  assert.match(src,/magnifierImage\.style\.width=`\$\{magnifiedWidth\}px`/);
  assert.match(src,/magnifierImage\.style\.height=`\$\{magnifiedHeight\}px`/);
@@ -145,9 +145,11 @@ test('Opening the student workspace places its colored toggle bar at the top of 
  assert.match(src,/else if\(header\)header\.style\.removeProperty\('transform'\)/);
  assert.doesNotMatch(src,/header\.style\.position='static'/);
 });
-test('Touch scrolling remains available when a student comparison photo is touched',()=>{
- assert.match(src,/\.student-compare img\{cursor:zoom-in;touch-action:pan-y/);
- assert.match(src,/if\(event\.pointerType!=='touch'\)event\.preventDefault\(\);magnifiedSource=image/);
+test('Touch photos allow page scrolling and restore press-and-drag magnification after a hold',()=>{
+ assert.match(src,/\.student-compare img\{cursor:zoom-in;touch-action:none/);
+ assert.match(src,/touchCandidate\.timer=window\.setTimeout\(\(\)=>\{[\s\S]*?\},300\)/);
+ assert.match(src,/window\.scrollBy\(0,touchCandidate\.lastY-event\.clientY\)/);
+ assert.match(src,/else if\(magnifiedSource&&event\.pointerId===magnifierPointerId\)updateMagnifier/);
 });
 test('Fundort and Beschreiber are saved, editable and sent with observations',()=>{
  assert.match(src,/id="studentPlace"/);
