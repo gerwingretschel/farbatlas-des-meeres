@@ -136,6 +136,20 @@ test('Team observation previews are square image-only tiles with icon actions an
  assert.match(src,/\.student-card img\{display:block;width:100%;height:100%;object-fit:cover\}/);
  assert.match(src,/Auf diesem Gerät gespeicherte Bestimmungen/);
 });
+test('Team observation gallery renders at most six previews per page and clamps the active page',()=>{
+ const start=src.indexOf('function paginateQueue('),end=src.indexOf('function clearFields(',start);
+ const sandbox={QUEUE_PAGE_SIZE:6};
+ vm.createContext(sandbox);
+ vm.runInContext(`${src.slice(start,end)}globalThis.paginateQueue=paginateQueue;`,sandbox);
+ const paginate=sandbox.paginateQueue,rows=Array.from({length:13},(_,index)=>index);
+ const first=paginate(rows,0),second=paginate(rows,1),last=paginate(rows,99);
+ assert.equal(first.pageCount,3);assert.equal(Array.from(first.rows).length,6);
+ assert.deepEqual(Array.from(second.rows),[6,7,8,9,10,11]);
+ assert.deepEqual(Array.from(last.rows),[12]);assert.equal(last.currentPage,2);
+ assert.equal(paginate(rows.slice(0,6),0).pageCount,1);
+ assert.match(src,/paging\.classList\.toggle\('hidden',page\.pageCount<=1\)/);
+ assert.match(src,/id="studentQueuePaging" class="student-queue-paging hidden"/);
+});
 test('Student workspace shows colored excursion/team identity, team details and compact server actions',()=>{
  const markup=src.match(/panel\.innerHTML=`([\s\S]*?)`;/)?.[1];
  assert.ok(markup);
