@@ -47,22 +47,35 @@ test('Schüler- und Prüfungstaxonomie validieren Namen bei grober Bestimmung',(
 });
 function node(id=''){
   const n={id,dataset:{},style:{},children:[],hidden:false,disabled:false,value:'',textContent:'',innerHTML:'',
-    append(...xs){this.children.push(...xs);},prepend(...xs){this.children.unshift(...xs);},replaceChildren(...xs){this.children=xs;},
+    append(...xs){for(const x of xs)x.parentNode=this;this.children.push(...xs);},
+    prepend(...xs){for(const x of xs)x.parentNode=this;this.children.unshift(...xs);},
+    replaceChildren(...xs){for(const x of this.children)x.parentNode=null;for(const x of xs)x.parentNode=this;this.children=xs;},
+    before(...xs){const parent=this.parentNode;if(!parent)return;let index=parent.children.indexOf(this);for(const x of xs){if(x.parentNode){const oldParent=x.parentNode,oldIndex=oldParent.children.indexOf(x);if(oldIndex>=0){oldParent.children.splice(oldIndex,1);if(oldParent===parent&&oldIndex<index)index--;}}parent.children.splice(index++,0,x);x.parentNode=parent;}},
     setAttribute(k,v){this[k]=v;},getAttribute(k){return this[k]??null;},removeAttribute(k){delete this[k];},
     classList:{toggle(){}}};
   return n;
 }
-function setupDom(){
+function setupDom(withCourseToggle=false){
   const ids=['reviewLoadExc','reviewLoad','reviewExc','reviewList','reviewPaging','reviewPrev','reviewNext','reviewPageInfo','reviewDetail','reviewTitle','reviewMeta','reviewOriginal',
     'reviewPhoto','reviewLevel','reviewFields','reviewPlace','reviewDescription','reviewNote','reviewApprove','reviewWithdraw',
     'reviewSave','reviewHistory','reviewStatus','sharedLoad','sharedList','sharedPaging','sharedPrev','sharedNext','sharedPageInfo','sharedStatus'];
   const map=new Map(ids.map(k=>['#'+k,node(k)]));
   for(const k of ['group','family','genus','species','de','en'])map.set('#review-'+k,node('review-'+k));
-  map.set('.access-stack',node('stack'));
+  const stack=node('stack');map.set('.access-stack',stack);
+  if(withCourseToggle){const courseToggle=node('courseToggle');courseToggle.parentNode=stack;stack.children.push(courseToggle);map.set('#courseToggle',courseToggle);}
   const doc={readyState:'loading',querySelector:s=>map.get(s)||null,
     createElement:()=>node(),head:node('head'),addEventListener:(name,fn)=>{if(name==='DOMContentLoaded')doc.onReady=fn;}};
   return {map,doc};
 }
+test('Kursleiterprüfung steht unmittelbar vor Kursleiter Login',async()=>{
+  const {map,doc}=setupDom(true);
+  const client=await fs.readFile(path.join(here,'../observation-review-client.js'),'utf8');
+  vm.runInNewContext(client,{document:doc,window:{addEventListener(){}},sessionStorage:{getItem:()=> 'test-token'},fetch,console},{filename:'observation-review-client.js'});
+  doc.onReady();
+  const order=map.get('.access-stack').children.map(item=>item.id);
+  const login=order.indexOf('courseToggle');
+  assert.deepEqual(order.slice(login-2,login),['reviewToggle','reviewPanel']);
+});
 test('Browserfluss: Foto bleibt sofort nach Speichern, verständliche Einreichung, Name nach Laden',async()=>{
   const {map,doc}=setupDom();
   let live={...structuredClone(original),taxonomy:cleanTaxonomy({level:'unbestimmt',group:'Lippfische',de:'Grauer Lippfisch'})},photoCalls=0;
