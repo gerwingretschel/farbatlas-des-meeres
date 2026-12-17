@@ -153,10 +153,10 @@ test('Student workspace shows colored excursion/team identity, team details and 
  assert.match(src,/\.student-queue-summary\{display:grid;gap:2px;margin:6px 0;line-height:1\.3\}/);
  assert.match(src,/\.student-team-link\{[^}]*text-decoration:none/);
 });
-test('Opening the student workspace places its colored toggle bar at the top of the page',()=>{
- assert.match(src,/if\(show\)\{safe\(refreshIdentity\);if\(header\)header\.style\.visibility='hidden';window\.scrollTo\(\{top:Math\.max\(0,window\.scrollY\+button\.getBoundingClientRect\(\)\.top\),behavior:'auto'\}\)/);
- assert.match(src,/else if\(header\)header\.style\.removeProperty\('visibility'\)/);
+test('Opening the student workspace scrolls its colored toggle bar below the visible header',()=>{
+ assert.match(src,/if\(show\)\{safe\(refreshIdentity\);const header=document\.querySelector\('header'\),headerHeight=header\?\.getBoundingClientRect\(\)\.height\|\|0;window\.scrollTo\(\{top:Math\.max\(0,window\.scrollY\+button\.getBoundingClientRect\(\)\.top-headerHeight\),behavior:'auto'\}\)/);
  assert.doesNotMatch(src,/header\.style\.position='static'/);
+ assert.doesNotMatch(src,/header\.style\.visibility='hidden'/);
 });
 test('Touch photos use native page scrolling and allow magnifier drag after a hold',()=>{
  assert.match(src,/\.student-compare img\{cursor:zoom-in;touch-action:pan-y/);
