@@ -141,8 +141,9 @@ test('Student workspace shows colored excursion/team identity, team details and 
  assert.match(src,/\.student-team-link\{[^}]*text-decoration:none/);
 });
 test('Opening the student workspace places its colored toggle bar at the top of the page',()=>{
- assert.match(src,/if\(show\)\{safe\(refreshIdentity\);if\(header\)header\.style\.position='static';window\.scrollTo\(\{top:Math\.max\(0,window\.scrollY\+button\.getBoundingClientRect\(\)\.top\),behavior:'smooth'\}\)/);
- assert.match(src,/else if\(header\)header\.style\.removeProperty\('position'\)/);
+ assert.match(src,/if\(show\)\{safe\(refreshIdentity\);if\(header\)header\.style\.transform='translateY\(-100%\)';window\.scrollTo\(\{top:Math\.max\(0,window\.scrollY\+button\.getBoundingClientRect\(\)\.top\),behavior:'auto'\}\)/);
+ assert.match(src,/else if\(header\)header\.style\.removeProperty\('transform'\)/);
+ assert.doesNotMatch(src,/header\.style\.position='static'/);
 });
 test('Fundort and Beschreiber are saved, editable and sent with observations',()=>{
  assert.match(src,/id="studentPlace"/);
