@@ -108,8 +108,19 @@ test('Multiple determinations are saved locally and each scoped entry can be edi
  assert.match(save,/clearFields\(\{keepPhoto:true\}\)/);
  assert.match(queue,/const rows=\(await all\(STORE\)\)\.filter\(x=>x\.scope===key\(\)\)/);
  assert.match(queue,/state\.items=rows/);
- assert.match(queue,/Bestimmung bearbeiten/);
+ assert.match(queue,/student-card-edit/);
  assert.match(queue,/setTaxonomy\(row\.taxonomy\)/);
+});
+test('Team observation previews are square image-only tiles with icon actions and edit scrolls to the photo tool',()=>{
+ const queue=src.slice(src.indexOf('async function renderQueue()'),src.indexOf('async function refreshIdentity()'));
+ assert.match(queue,/img\.alt='Teambeobachtung'/);
+ assert.match(queue,/student-card-edit/);
+ assert.match(queue,/student-card-delete/);
+ assert.match(queue,/studentOwn'\)\.scrollIntoView\(\{behavior:'smooth',block:'center'\}\)/);
+ assert.doesNotMatch(queue,/info\.innerHTML|textContent='Bestimmung bearbeiten'|textContent='Entfernen'/);
+ assert.match(src,/#studentQueue\{display:grid;grid-template-columns:repeat\(auto-fill,minmax\(110px,1fr\)\)/);
+ assert.match(src,/\.student-card\{position:relative;overflow:hidden;aspect-ratio:1/);
+ assert.match(src,/\.student-card img\{display:block;width:100%;height:100%;object-fit:cover\}/);
  assert.match(src,/Auf diesem Gerät gespeicherte Bestimmungen/);
 });
 test('Fundort and Beschreiber are saved, editable and sent with observations',()=>{
