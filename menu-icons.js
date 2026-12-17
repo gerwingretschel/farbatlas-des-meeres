@@ -135,7 +135,7 @@
   const login = document.createElement('a');
   login.href = '#login-section';
   login.className = 'btn ghost menu-icon';
-  login.dataset.label = 'Kursleiter- und Adminlogin';
+  login.dataset.label = 'Arbeitsbereiche';
   login.setAttribute('aria-label', 'Zum Kursleiter- und Adminlogin');
   login.innerHTML = icons.login;
   document.querySelector('.top')?.append(login);
