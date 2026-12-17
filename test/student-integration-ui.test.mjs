@@ -59,7 +59,7 @@ test('Reference group filter offers All first, defaults to it and includes every
  assert.match(src,/else select\.value=''/);
 });
 test('Press-and-hold magnifier supports own and reference photos and tracks pointer movement',()=>{
- assert.match(src,/\[\$\('#studentOwn'\),\$\('#studentReference'\)\]/);
+ assert.match(src,/\[panel\.querySelector\('#studentOwn'\),panel\.querySelector\('#studentReference'\)\]/);
  assert.match(src,/addEventListener\('pointerdown'/);
  assert.match(src,/addEventListener\('pointermove'/);
  assert.match(src,/addEventListener\('pointerup',closeMagnifier/);

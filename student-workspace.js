@@ -355,7 +355,7 @@
       magnifier.classList.add('hidden');magnifierImage.removeAttribute('src');delete magnifierImage.dataset.source;
       magnifiedSource=null;magnifierPointerId=null;
     }
-    [$('#studentOwn'),$('#studentReference')].forEach(image=>{
+    [panel.querySelector('#studentOwn'),panel.querySelector('#studentReference')].forEach(image=>{
       image.addEventListener('pointerdown',event=>{
         if(event.button!==0||!image.naturalWidth||!image.naturalHeight)return;
         event.preventDefault();magnifiedSource=image;magnifierPointerId=event.pointerId;
