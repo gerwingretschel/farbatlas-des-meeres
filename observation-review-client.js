@@ -6,7 +6,7 @@
   const leaderToken = () => sessionStorage.getItem('farbatlasAdminTokenV09') || sessionStorage.getItem('farbatlasCourseTokenV1') || '';
   const studentToken = () => sessionStorage.getItem('farbatlasStudentTeamV1') || '';
   const taxFields = ['group','family','genus','species','de','en'];
-  const state = { excursions: [], selected:'', observations:[], selectedItem:null, reviewPage:0, reviewPhotos:new Map(), reviewPhotoRequests:new Map(), reviewPhotoTiles:new Map(), shared:[], selectedShared:'', photos:new Map(), photoTiles:new Map() };
+  const state = { excursions: [], selected:'', observations:[], selectedItem:null, reviewPage:0, reviewPhotos:new Map(), reviewPhotoRequests:new Map(), reviewPhotoTiles:new Map(), shared:[], sharedPage:0, selectedShared:'', photos:new Map(), photoTiles:new Map() };
   async function api(path, action, token, data={}) {
     if(!token)throw new Error('Bitte zuerst anmelden.');
     const response=await fetch(path,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({action,...data})});
@@ -34,7 +34,7 @@
     const sharedButton=document.createElement('button');sharedButton.id='sharedToggle';sharedButton.type='button';sharedButton.className='access-toggle';sharedButton.style.background='#257b70';sharedButton.textContent='🌊 Freigegebene Teambeobachtungen';
     const sharedPanel=document.createElement('section');sharedPanel.id='sharedPanel';sharedPanel.className='access-panel hidden';
     sharedPanel.innerHTML=`<div class="access-card review-workspace"><h3>Gemeinsame Teambeobachtungen</h3><p>Nur von der Kursleitung freigegebene Beobachtungen derselben Exkursion. Keine Änderung am Referenzatlas.</p>
-      <div class="review-actions"><button id="sharedLoad" class="btn primary">Freigaben laden</button><span id="sharedStatus" role="status" aria-live="polite"></span></div><div id="sharedList" class="review-gallery"></div></div>`;
+      <div class="review-actions"><button id="sharedLoad" class="btn primary">Freigaben laden</button><span id="sharedStatus" role="status" aria-live="polite"></span></div><div id="sharedList" class="review-gallery"></div><div id="sharedPaging" class="review-paging"><button id="sharedPrev" class="btn" type="button">Zurück</button><span id="sharedPageInfo"></span><button id="sharedNext" class="btn" type="button">Weiter</button></div></div>`;
     $('.access-stack').prepend(sharedPanel);$('.access-stack').prepend(sharedButton);$('.access-stack').prepend(section);$('.access-stack').prepend(button);
     const style=document.createElement('style');style.textContent=`.review-workspace{display:grid;gap:12px;min-width:0}.review-workspace label{display:grid;gap:4px;min-width:0}.review-workspace input,.review-workspace select,.review-workspace textarea{box-sizing:border-box;min-width:0;width:100%;padding:9px;border:1px solid #aeced0;border-radius:8px}.review-actions{display:flex;align-items:end;gap:8px;flex-wrap:wrap}.review-actions label{flex:1 1 210px}.review-columns{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.review-list{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-content:start}.review-observation-card{position:relative;display:block;width:100%;aspect-ratio:1;padding:0;overflow:hidden;border:1px solid #a9ced4;border-radius:10px;min-width:0;background:#e4f0f2;cursor:pointer}.review-observation-card img{display:block;width:100%;height:100%;object-fit:cover}.review-observation-card[aria-pressed="true"]{outline:3px solid #119b9b;outline-offset:1px}.review-observation-placeholder{display:grid;place-items:center;width:100%;height:100%;color:#56727a;font-size:32px}.review-observation-badge{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:36px;height:36px;border:2px solid #fff;border-radius:50%;color:#fff;font-size:12px;font-weight:700;line-height:1;box-shadow:0 2px 6px #0006}.review-observation-badge.released{background:#198754}.review-observation-badge.in-review{background:#c62828}.review-paging{display:flex;justify-content:center;align-items:center;gap:12px}.review-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.review-photo{display:block;max-width:100%;max-height:320px;object-fit:contain}.review-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}.review-gallery article{position:relative;aspect-ratio:1;padding:0;border:1px solid #a9ced4;border-radius:10px;min-width:0;overflow:hidden;background:#e4f0f2}.review-gallery article img{display:block;width:100%;height:100%;object-fit:cover}.shared-observation-placeholder{display:grid;place-items:center;width:100%;height:100%;color:#56727a;font-size:38px}.shared-observation-view{position:absolute;right:5px;bottom:5px;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:#087f9c;color:#fff;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 3px 10px #0005}.shared-observation-view:disabled{opacity:.55;cursor:wait}@media(max-width:800px){.review-list{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:460px){.review-list{grid-template-columns:repeat(2,minmax(0,1fr))}}`;style.textContent+=`.review-gallery .shared-observation-card{position:relative;display:block;width:100%;aspect-ratio:1;padding:0;overflow:hidden;border:1px solid #a9ced4;border-radius:10px;background:#e4f0f2;cursor:pointer}.review-gallery .shared-observation-card img{display:block;width:100%;height:100%;object-fit:cover}.review-gallery .shared-observation-card:disabled{cursor:wait}.shared-observation-loading{display:grid;place-items:center;width:100%;height:100%;color:#56727a;font-size:28px}.shared-observation-card:focus-visible,.review-observation-card:focus-visible{outline:3px solid #087f9c;outline-offset:2px}`;document.head.append(style);
     $('#reviewFields').innerHTML=taxFields.map(k=>`<label>${({group:'Gruppe',family:'Familie',genus:'Gattung',species:'Art',de:'Deutscher Name',en:'Englischer Name'})[k]}<input id="review-${k}" maxlength="100"></label>`).join('');
@@ -44,7 +44,8 @@
     $('#reviewExc').onchange=()=>{state.selected=$('#reviewExc').value;state.observations=[];state.selectedItem=null;state.reviewPage=0;state.reviewPhotos.clear();$('#reviewPhoto').removeAttribute('src');delete $('#reviewPhoto').dataset.observationKey;renderReviews();};
     $('#reviewSave').onclick=()=>safe(()=>change('review-save'));$('#reviewApprove').onclick=()=>safe(()=>change('review-approve'));
     $('#reviewWithdraw').onclick=()=>safe(()=>change('review-withdraw'));$('#sharedLoad').onclick=()=>safe(loadShared,true);
-    window.addEventListener('farbatlas:student-team-session',()=>{state.shared=[];state.selectedShared='';state.photos.clear();state.photoTiles.clear();renderShared();});
+    $('#sharedPrev').onclick=()=>changeSharedPage(-1);$('#sharedNext').onclick=()=>changeSharedPage(1);
+    window.addEventListener('farbatlas:student-team-session',()=>{state.shared=[];state.sharedPage=0;state.selectedShared='';state.photos.clear();state.photoTiles.clear();renderShared();});
   }
   const safe=async fn=>{try{await fn();}catch(error){status(error.message,true);sharedStatus(error.message,true);}};
   async function loadExcursions(){
@@ -176,7 +177,7 @@
   }
   async function loadShared(){
     const ctx=await studentExcursion();const response=await request('shared-list',{excursionId:ctx.id},ctx.token);
-    state.shared=response.observations||[];state.selectedShared=ctx.id;state.photos.clear();state.photoTiles.clear();renderShared();
+    state.shared=response.observations||[];state.sharedPage=0;state.selectedShared=ctx.id;state.photos.clear();state.photoTiles.clear();renderShared();
     const total=state.shared.length;if(!total){sharedStatus('Keine freigegebenen Beobachtungen.');return;}
     let next=0,loaded=0,failed=0,firstError='',stopped=false;
     sharedStatus(`Fotos werden geladen: 0 von ${total} …`);
@@ -219,9 +220,17 @@
       species:hasGermanName?taxonomy.species||'':'',en:taxonomy.en||'',place:row.place||'',
       date:row.createdAt||'',author:row.teamName||'',original:row.id};
   }
+  function changeSharedPage(offset){
+    const pageCount=Math.max(1,Math.ceil(state.shared.length/6));
+    const next=state.sharedPage+offset;
+    if(next<0||next>=pageCount)return;
+    state.sharedPage=next;renderShared();
+  }
   function renderShared(){
     const list=$('#sharedList');if(!list)return;list.replaceChildren();state.photoTiles.clear();
-    for(const row of state.shared){
+    const pageCount=Math.max(1,Math.ceil(state.shared.length/6));
+    state.sharedPage=Math.min(state.sharedPage,pageCount-1);
+    for(const row of state.shared.slice(state.sharedPage*6,state.sharedPage*6+6)){
       const title=displayTitle(row),button=document.createElement('button');button.type='button';button.className='shared-observation-card';
       button.disabled=true;button.setAttribute('aria-label',`Foto wird geladen: ${title} · Team ${row.teamName}`);
       const image=document.createElement('img');image.alt='';
@@ -230,6 +239,10 @@
       button.onclick=()=>{const gallery=state.shared.filter(item=>state.photos.has(item.id)).map(sharedGalleryItem);if(typeof window.FarbatlasOpenGallery!=='function'){sharedStatus('Bildgalerie ist derzeit nicht verfügbar.',true);return;}window.FarbatlasOpenGallery(gallery,row.id);};
       state.photoTiles.set(row.id,{button,image,placeholder});list.append(button);
     }
+    $('#sharedPaging').hidden=pageCount<=1;
+    $('#sharedPrev').disabled=state.sharedPage===0;
+    $('#sharedNext').disabled=state.sharedPage>=pageCount-1;
+    $('#sharedPageInfo').textContent=`Seite ${state.sharedPage+1} von ${pageCount}`;
     if(!state.shared.length)list.textContent='Derzeit keine freigegebenen Teambeobachtungen.';
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
