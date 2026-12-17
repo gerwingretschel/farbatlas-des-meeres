@@ -169,16 +169,18 @@
     const query=norm($('#studentReferenceSearch').value.trim());
     if(query)return state.references.filter(ref=>matchesSearch(referenceRecord(ref),query));
     const group=$('#studentReferenceGroup').value;
+    if(!group)return state.references;
     return state.references.filter(ref=>referenceRecord(ref).group===group);
   }
   function renderReferences(){
     const select=$('#studentReferenceGroup'),previousGroup=select.value;
     select.replaceChildren();
+    const allOption=document.createElement('option');allOption.value='';allOption.textContent='Alle';select.append(allOption);
     const groups=[...new Set(state.references.map(ref=>referenceRecord(ref).group))].filter(Boolean).sort((a,b)=>a.localeCompare(b,'de'));
     for(const group of groups){const option=document.createElement('option');option.value=group;option.textContent=group;select.append(option);}
     select.disabled=!groups.length;
     if(groups.includes(previousGroup))select.value=previousGroup;
-    else if(groups.length)select.value=groups[0];
+    else select.value='';
     const available=state.references.filter(ref=>ref.hasThumbnail).length;
     $('#studentCacheReferences').disabled=!available||state.referenceCacheBusy;
     $('#studentReferenceCacheStatus').textContent=available

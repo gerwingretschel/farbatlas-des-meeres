@@ -44,6 +44,11 @@ test('Reference viewer filters by organism group and atlas search with arrow and
  assert.match(src,/touchstart/);
  assert.match(src,/touchend/);
 });
+test('Reference group filter offers All first, defaults to it and includes every group',()=>{
+ assert.match(src,/allOption\.value='';allOption\.textContent='Alle';select\.append\(allOption\)/);
+ assert.match(src,/if\(!group\)return state\.references/);
+ assert.match(src,/else select\.value=''/);
+});
 test('Reference image sits below the own photo, with preparation controls below both images',()=>{
  const markup=src.match(/panel\.innerHTML=`([\s\S]*?)`;/)?.[1];
  assert.ok(markup);
