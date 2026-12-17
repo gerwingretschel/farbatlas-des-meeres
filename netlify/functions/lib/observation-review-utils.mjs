@@ -1,6 +1,18 @@
 import { ExcursionError } from './excursion-utils.mjs';
 import { cleanTaxonomy, cleanObservationMetadata, cleanDescription } from './student-observation-utils.mjs';
-
+// Nur Prüfkorrekturen: Anzeigenamen dürfen auch bei Gruppe/Familie/Gattung
+// erhalten bleiben. Die bestehende Taxonomievalidierung prüft ALLE Eingabefelder
+// bereits auf Länge, Steuerzeichen und HTML-Zeichen, verwirft sie jedoch bei
+// den gröberen Bestimmungsstufen. Schüler-Eingaben bleiben unverändert.
+export function cleanReviewTaxonomy(data) {
+  const validated = cleanTaxonomy(data);
+  if (validated.level === 'unbestimmt') return validated;
+  return {
+    ...validated,
+    de: String(data.de ?? '').trim().normalize('NFC'),
+    en: String(data.en ?? '').trim().normalize('NFC')
+  };
+}
 export function revisionMatches(item, expected) {
   if (!Number.isInteger(expected) || expected < 1 || item.revision !== expected) {
     throw new ExcursionError('Beobachtung wurde zwischenzeitlich geändert. Bitte neu laden.', 409);
@@ -36,7 +48,7 @@ export function reviewChange(item, action, data, reviewer, now = new Date().toIS
   let review;
   if (action === 'review-save') {
     if(!data.taxonomy || typeof data.taxonomy !== 'object' || Array.isArray(data.taxonomy)) throw new ExcursionError('Bestimmung fehlt.',400);
-    const taxonomy = cleanTaxonomy(data.taxonomy);
+    const taxonomy = cleanReviewTaxonomy(data.taxonomy);
     const {place} = cleanObservationMetadata({place:data.place ?? item.place, author:''});
     review={status:'korrigiert',taxonomy,place,description:cleanDescription(data.description ?? item.description),
       note:cleanDescription(data.note),reviewer,updatedAt:now};

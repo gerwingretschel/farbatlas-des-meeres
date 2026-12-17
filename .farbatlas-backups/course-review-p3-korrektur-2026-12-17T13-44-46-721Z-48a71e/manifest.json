@@ -1,0 +1,30 @@
+{
+  "package": "p3-korrektur-1",
+  "date": "2026-12-17T13:44:46.741Z",
+  "files": [
+    {
+      "path": "observation-review-client.js",
+      "existed": true,
+      "beforeSha256": "1b70650d51cfa0e7c8060cc8464a99d951bf5f7bd5f16acbd97e631b322e3341",
+      "afterSha256": "df4cfc114e02504b914a93204435196053f2c73a3e38b68e6df65448d8aafb51"
+    },
+    {
+      "path": "netlify/functions/lib/observation-review-utils.mjs",
+      "existed": true,
+      "beforeSha256": "62c9577537dc40efd5be50f062dda776726bca22bb2aa4384a99e28a00d9fb1f",
+      "afterSha256": "5052f52366f6ed68f42cd3e4dc0fe341d6f0a2530dbe23c5dcef90a641069563"
+    },
+    {
+      "path": "farbatlas-sw.js",
+      "existed": true,
+      "beforeSha256": "4c5b703285343f65202f00e09ecd3d9283866c61e248a32ce843e3faf8a95b9b",
+      "afterSha256": "559170ea168725c54feeb9080b32eb8bb258a34a64b9b6e6764feccc8be535b5"
+    },
+    {
+      "path": "test/observation-review-correction.test.mjs",
+      "existed": false,
+      "beforeSha256": null,
+      "afterSha256": "b71b4931edd78aa5459bbef207b534ed060e09d87f6cb2b631809342b87ab6de"
+    }
+  ]
+}

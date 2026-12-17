@@ -1,0 +1,99 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import vm from 'node:vm';
+import {fileURLToPath} from 'node:url';
+import {cleanReviewTaxonomy,reviewChange,publicReviewItem,effectiveObservation} from '../netlify/functions/lib/observation-review-utils.mjs';
+import {cleanTaxonomy} from '../netlify/functions/lib/student-observation-utils.mjs';
+const here=path.dirname(fileURLToPath(import.meta.url));
+const id='a12b1234-1234-4123-8123-123456789abc',exc='AAAAAAAAAAAA';
+const original={id,excursionId:exc,teamId:'BBBBBBBBBBBB',teamName:'Blau',revision:1,status:'eingereicht',
+  taxonomy:{level:'unbestimmt',group:'',de:'',confidence:'unsicher'},place:'Pula',description:'Einreichung',photoHash:'a'.repeat(64),photoBytes:425,
+  createdAt:'2026-12-17T10:00:00Z',updatedAt:'2026-12-17T10:00:00Z'};
+const edited={level:'gruppe',group:'Nesseltiere (Cnidaria)',de:'Koralle',en:'Coral',confidence:'wahrscheinlich'};
+test('deutscher Name bleibt nach Korrektur, API-Serialisierung, Neuabruf und Freigabe erhalten',()=>{
+  const stored=reviewChange(original,'review-save',{expectedRevision:1,taxonomy:edited,place:'Riff',description:'Fund',note:'Prüfung'},'Leitung');
+  assert.equal(stored.review.taxonomy.de,'Koralle');
+  assert.equal(stored.review.taxonomy.en,'Coral');
+  assert.equal(stored.review.taxonomy.group,'Nesseltiere (Cnidaria)');
+  const reloaded=publicReviewItem(JSON.parse(JSON.stringify(stored)));
+  assert.equal(reloaded.review.taxonomy.de,'Koralle');
+  assert.equal(reloaded.original.taxonomy.de,'');
+  assert.equal(reloaded.revision,2);
+  assert.equal(reloaded.review.history[0].by,'Leitung');
+  const released=reviewChange(stored,'review-approve',{expectedRevision:2},'Leitung');
+  assert.equal(effectiveObservation(released).taxonomy.de,'Koralle');
+  assert.equal(effectiveObservation(stored).taxonomy.de,''); // Keine Freigabe vor Kursleiterprüfung.
+  assert.equal(released.photoHash,original.photoHash); // Bildreferenz nicht verändert.
+  assert.equal(released.review.history.length,2);
+  const withdrawn=reviewChange(released,'review-withdraw',{expectedRevision:3},'Leitung');
+  assert.equal(withdrawn.review.taxonomy.de,'Koralle');
+  assert.equal(withdrawn.review.history.length,3);
+});
+test('Schüler-Taxonomie bleibt unverändert, Prüfkorrektur validiert Namen',()=>{
+  assert.equal(cleanTaxonomy(edited).de,''); // Studentensemantik unverändert.
+  assert.equal(cleanReviewTaxonomy(edited).de,'Koralle');
+  assert.equal(cleanReviewTaxonomy({...edited,level:'unbestimmt'}).de,'');
+  assert.throws(()=>cleanReviewTaxonomy({...edited,de:'<script>'}));
+  assert.throws(()=>cleanReviewTaxonomy({...edited,de:'x'.repeat(101)}));
+  assert.throws(()=>cleanReviewTaxonomy({...edited,group:''}));
+  assert.equal(cleanReviewTaxonomy({...edited,de:'  Koralle  '}).de,'Koralle');
+});
+function node(id=''){
+  const n={id,dataset:{},style:{},children:[],hidden:false,disabled:false,value:'',textContent:'',innerHTML:'',
+    append(...xs){this.children.push(...xs);},prepend(...xs){this.children.unshift(...xs);},replaceChildren(...xs){this.children=xs;},
+    setAttribute(k,v){this[k]=v;},getAttribute(k){return this[k]??null;},removeAttribute(k){delete this[k];},
+    classList:{toggle(){}}};
+  return n;
+}
+function setupDom(){
+  const ids=['reviewLoadExc','reviewLoad','reviewExc','reviewList','reviewDetail','reviewTitle','reviewMeta','reviewOriginal',
+    'reviewPhoto','reviewLevel','reviewFields','reviewPlace','reviewDescription','reviewNote','reviewApprove','reviewWithdraw',
+    'reviewSave','reviewHistory','reviewStatus','sharedLoad','sharedList','sharedStatus'];
+  const map=new Map(ids.map(k=>['#'+k,node(k)]));
+  for(const k of ['group','family','genus','species','de','en'])map.set('#review-'+k,node('review-'+k));
+  map.set('.access-stack',node('stack'));
+  const doc={readyState:'loading',querySelector:s=>map.get(s)||null,
+    createElement:()=>node(),head:node('head'),addEventListener:(name,fn)=>{if(name==='DOMContentLoaded')doc.onReady=fn;}};
+  return {map,doc};
+}
+test('Browserfluss: Foto bleibt sofort nach Speichern, verständliche Einreichung, Name nach Laden',async()=>{
+  const {map,doc}=setupDom();
+  let live=structuredClone(original),photoCalls=0;
+  const fetch=async (url,options)=>{
+    const body=JSON.parse(options.body);let result;
+    if(body.action==='excursion-list')result={excursions:[{id:exc,title:'Jan2027',datasetName:'Rotes Meer'}]};
+    else if(body.action==='review-list')result={observations:[publicReviewItem(live)]};
+    else if(body.action==='shared-photo'){photoCalls++;result={data:'/9j/2Q=='};}
+    else if(body.action==='review-save'){live=reviewChange(live,body.action,body,'Kursleitung');result={observation:publicReviewItem(live)};}
+    else throw Error('unexpected '+body.action);
+    return {ok:true,json:async()=>result};
+  };
+  const window={addEventListener(){},FarbatlasDialogs:{confirm:async()=>true}};
+  const client=await fs.readFile(path.join(here,'../observation-review-client.js'),'utf8');
+  vm.runInNewContext(client,{document:doc,window,sessionStorage:{getItem:()=> 'test-token'},fetch,console}, {filename:'observation-review-client.js'});
+  doc.onReady();
+  await map.get('#reviewLoadExc').onclick();
+  await map.get('#reviewLoad').onclick();
+  await map.get('#reviewList').children[0].onclick();
+  assert.equal(map.get('#reviewPhoto').hidden,false);
+  assert.equal(photoCalls,1);
+  assert.ok(map.get('#reviewOriginal').textContent.includes('Bestimmungsstufe: Unbestimmt'));
+  assert.ok(!map.get('#reviewOriginal').textContent.includes('{'));
+  assert.ok(map.get('#reviewOriginal').textContent.includes('Fundort: Pula'));
+  map.get('#reviewLevel').value='gruppe';map.get('#review-group').value='Nesseltiere (Cnidaria)';map.get('#review-de').value='Koralle';
+  await map.get('#reviewSave').onclick();
+  assert.equal(map.get('#reviewPhoto').hidden,false);
+  assert.equal(photoCalls,1); // Kein unnötiges Neuladen des Bildes.
+  assert.equal(map.get('#review-de').value,'Koralle');
+  assert.equal(live.revision,2);
+  assert.equal(live.review.taxonomy.de,'Koralle');
+  await map.get('#reviewLoad').onclick();
+  assert.equal(map.get('#review-de').value,'Koralle');
+  assert.equal(map.get('#reviewPhoto').hidden,false);
+  const again=map.get('#reviewList').children[0];await again.onclick();
+  assert.equal(map.get('#reviewPhoto').hidden,false);
+  assert.equal(map.get('#review-de').value,'Koralle');
+  assert.equal(map.get('#reviewOriginal').textContent.includes('"level"'),false);
+});

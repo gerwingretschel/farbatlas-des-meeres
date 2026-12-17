@@ -40,7 +40,7 @@
     $('#reviewFields').innerHTML=taxFields.map(k=>`<label>${({group:'Gruppe',family:'Familie',genus:'Gattung',species:'Art',de:'Deutscher Name',en:'Englischer Name'})[k]}<input id="review-${k}" maxlength="100"></label>`).join('');
     button.onclick=()=>section.classList.toggle('hidden');sharedButton.onclick=()=>sharedPanel.classList.toggle('hidden');
     $('#reviewLoadExc').onclick=()=>safe(loadExcursions);$('#reviewLoad').onclick=()=>safe(loadReviews);
-    $('#reviewExc').onchange=()=>{state.selected=$('#reviewExc').value;state.observations=[];state.selectedItem=null;renderReviews();};
+    $('#reviewExc').onchange=()=>{state.selected=$('#reviewExc').value;state.observations=[];state.selectedItem=null;$('#reviewPhoto').removeAttribute('src');delete $('#reviewPhoto').dataset.observationKey;renderReviews();};
     $('#reviewSave').onclick=()=>safe(()=>change('review-save'));$('#reviewApprove').onclick=()=>safe(()=>change('review-approve'));
     $('#reviewWithdraw').onclick=()=>safe(()=>change('review-withdraw'));$('#sharedLoad').onclick=()=>safe(loadShared,true);
     window.addEventListener('farbatlas:student-team-session',()=>{state.shared=[];renderShared();});
@@ -52,7 +52,7 @@
     state.excursions=response.excursions||[];const select=$('#reviewExc');select.replaceChildren();
     for(const e of state.excursions){const option=document.createElement('option');option.value=e.id;option.textContent=e.title+' · '+e.datasetName;select.append(option);}
     select.value=state.excursions.some(e=>e.id===state.selected)?state.selected:state.excursions[0]?.id||'';
-    state.selected=select.value;state.selectedItem=null;state.observations=[];renderReviews();
+    state.selected=select.value;state.selectedItem=null;state.observations=[];$('#reviewPhoto').removeAttribute('src');delete $('#reviewPhoto').dataset.observationKey;renderReviews();
     status(`${state.excursions.length} Exkursion(en) verfügbar.`);
   }
   async function loadReviews(){
@@ -61,7 +61,18 @@
     state.selectedItem=state.observations.find(o=>o.id===state.selectedItem?.id)||null;
     renderReviews();status(`${state.observations.length} Beobachtungen geladen.`);
   }
-  function displayTitle(o){const t=o.taxonomy||{};return t.de||[t.genus,t.species].filter(Boolean).join(' ')||t.group||'Unbestimmt';}
+  function displayTitle(o){const t=o.review?.taxonomy||o.taxonomy||o.original?.taxonomy||{};return t.de||[t.genus,t.species].filter(Boolean).join(' ')||t.group||'Unbestimmt';}
+  function originalSummary(o){
+    const t=o.original?.taxonomy||{};
+    const levels={unbestimmt:'Unbestimmt',gruppe:'Gruppe',familie:'Familie',gattung:'Gattung',art:'Art'};
+    const labels={group:'Gruppe',family:'Familie',genus:'Gattung',species:'Art',de:'Deutscher Name',en:'Englischer Name'};
+    const details=['Bestimmungsstufe: '+(levels[t.level]||'Unbestimmt')];
+    for(const k of taxFields)if(t[k])details.push(labels[k]+': '+t[k]);
+    details.push('Fundort: '+(o.original?.place||'–'));
+    details.push('Notiz: '+(o.original?.description||'–'));
+    return 'Eingereicht: '+details.join(' · ');
+  }
+  function photoIdentity(o){return `${o.excursionId}:${o.id}`;}
   function renderReviews(){
     const list=$('#reviewList');list.replaceChildren();$('#reviewDetail').hidden=!state.selectedItem;
     for(const o of state.observations){const b=document.createElement('button');b.className='btn';b.type='button';b.setAttribute('aria-pressed',String(o.id===state.selectedItem?.id));
@@ -72,19 +83,24 @@
     const o=state.selectedItem,t=o.review?.taxonomy||o.original.taxonomy||{};
     $('#reviewTitle').textContent=`Team ${o.teamName} · ${displayTitle(o)}`;
     $('#reviewMeta').textContent=`ID ${o.id} · Status ${o.reviewStatus} · Revision ${o.revision}`;
-    $('#reviewOriginal').textContent=`Eingereicht: ${JSON.stringify(o.original.taxonomy)} · Fundort: ${o.original.place||'–'} · Notiz: ${o.original.description||'–'}`;
+    $('#reviewOriginal').textContent=originalSummary(o);
     $('#reviewLevel').value=t.level||'unbestimmt';for(const k of taxFields)$('#review-'+k).value=t[k]||'';
     $('#reviewPlace').value=o.review?.place??o.original.place??'';$('#reviewDescription').value=o.review?.description??o.original.description??'';
     $('#reviewNote').value=o.review?.note||'';
     $('#reviewApprove').disabled=o.reviewStatus==='freigegeben';$('#reviewWithdraw').disabled=o.reviewStatus!=='freigegeben';
     $('#reviewSave').disabled=o.reviewStatus==='freigegeben';
     $('#reviewHistory').textContent='Prüfverlauf: '+(o.review?.history||[]).map(h=>`${h.at} · ${h.by} · ${h.action}`).join(' | ');
-    $('#reviewPhoto').hidden=true;$('#reviewPhoto').removeAttribute('src');
+    // Bei derselben Beobachtung das bereits geladene Foto behalten – auch
+    // nach erfolgreichem Speichern und serverseitig erhöhter Revision.
+    const img=$('#reviewPhoto');
+    if(img.dataset.observationKey!==photoIdentity(o)||!img.getAttribute('src')){
+      img.hidden=true;img.removeAttribute('src');delete img.dataset.observationKey;
+    }else img.hidden=false;
   }
   async function showPhoto(o){
     const result=await request('shared-photo',{excursionId:o.excursionId,id:o.id});
-    if(state.selectedItem?.id!==o.id)return;
-    const img=$('#reviewPhoto');img.src='data:image/jpeg;base64,'+result.data;img.hidden=false;
+    if(!state.selectedItem||photoIdentity(state.selectedItem)!==photoIdentity(o))return;
+    const img=$('#reviewPhoto');img.src='data:image/jpeg;base64,'+result.data;img.dataset.observationKey=photoIdentity(o);img.hidden=false;
   }
   async function change(action){
     const o=state.selectedItem;if(!o)throw new Error('Bitte eine Beobachtung auswählen.');
@@ -95,6 +111,7 @@
     const result=await request(action,change);state.selectedItem=result.observation;
     state.observations=state.observations.map(row=>row.id===result.observation.id?result.observation:row);
     renderReviews();status(`Aktion ${action} gespeichert, Revision ${result.observation.revision}.`);
+    if($('#reviewPhoto').hidden)showPhoto(result.observation).catch(error=>status('Änderung gespeichert, Foto kann nicht geladen werden: '+error.message,true));
   }
   async function studentExcursion(){
     const token=studentToken();if(!token)throw new Error('Bitte als Schülerteam mit PIN anmelden.');

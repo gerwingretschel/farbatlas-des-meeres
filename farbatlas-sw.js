@@ -1,5 +1,5 @@
 /* Farbatlas: kleine App-Grundlage für vorbereitete Offline-Bibliotheken */
-const CACHE = 'farbatlas-app-shell-v14-dataset-transfer-large-export-v1-farbatlas-students-p1-2026-12-15-students-p2-2026-12-16-course-review-p3';
+const CACHE = 'farbatlas-app-shell-v14-dataset-transfer-large-export-v1-farbatlas-students-p1-2026-12-15-students-p2-2026-12-16-course-review-p3-korrektur-1';
 const SHELL = [
   '/',
   '/index.html',

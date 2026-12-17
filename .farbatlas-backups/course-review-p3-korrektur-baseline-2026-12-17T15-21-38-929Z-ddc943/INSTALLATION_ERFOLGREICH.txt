@@ -1,0 +1,2 @@
+P3 Korrektur installiert: 2026-12-17T15:21:43.117Z
+Vergleich gegen 10 Baseline-Fehler bestanden.
