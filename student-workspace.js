@@ -326,7 +326,7 @@
       <div class="student-row"><button id="studentSave" class="btn primary">Lokal speichern</button><button id="studentSync" class="btn good">Ausstehende Uploads synchronisieren</button></div><p id="studentSyncProgress" role="status" aria-live="polite"></p><h4>Auf diesem Gerät gespeicherte Bestimmungen</h4><p id="studentPending"></p><p><small>Nur komprimierte Unterrichtsbilder (max. 400 KB). Daten verbleiben bis zur erfolgreichen Synchronisierung auf diesem Gerät. Vor Gerätewechsel synchronisieren. Referenzatlas wird niemals überschrieben.</small></p><button id="studentLoadMy" class="btn">Meine Teambeobachtungen vom Server laden</button><div id="studentQueue"></div></div>`;
     const style=document.createElement('style');style.textContent='.student-workspace{display:grid;gap:10px;min-width:0;max-width:100%}.student-workspace label{display:grid;gap:4px}.student-workspace input,.student-workspace textarea,.student-workspace select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:9px;border:1px solid #a4ced2;border-radius:8px}.student-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0;max-width:100%}.student-compare figure{margin:0;min-width:0}.student-compare img{width:100%;min-width:0;height:220px;object-fit:contain;background:#e4f0f2}.student-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0;max-width:100%}.student-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;min-width:0;max-width:100%}.student-card{display:grid;grid-template-columns:100px 1fr;gap:12px;border:1px solid #a4ced2;border-radius:10px;padding:10px;margin:8px 0}.student-card img{width:100px;height:100px;object-fit:contain}.student-row>*{box-sizing:border-box;min-width:0;max-width:100%}.student-row select{flex:1 1 100%;width:100%}.student-row button{white-space:normal;overflow-wrap:anywhere}.student-reference-tools{display:grid;gap:8px;min-width:0;max-width:100%}.student-reference-carousel{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;gap:8px;align-items:center;min-width:0;max-width:100%;touch-action:pan-y}.student-reference-carousel figure{min-width:0;margin:0;text-align:center}.student-reference-carousel img{width:100%;height:auto;max-height:min(45vh,360px);min-height:0;object-fit:contain;border-radius:8px}.student-reference-carousel figcaption{font-weight:650;overflow-wrap:anywhere}.student-reference-carousel small{display:block;color:#56727a}.student-reference-carousel button{min-width:42px;min-height:44px}.student-reference-empty{grid-column:1/-1;text-align:center;padding:12px;color:#56727a}@media(max-width:520px){.student-compare,.student-fields{grid-template-columns:minmax(0,1fr)}}';style.textContent+='.student-compare>figure img{height:min(45vh,360px);min-height:180px}@media(max-width:520px) and (orientation:landscape){.student-compare{grid-template-columns:repeat(2,minmax(0,1fr))}}';document.head.append(style);
     const magnifierStyle=document.createElement('style');
-    magnifierStyle.textContent='.student-magnifier{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;background:#001821e8;touch-action:none;pointer-events:none}.student-magnifier-frame{position:relative;overflow:hidden;box-sizing:content-box;max-width:90vw;max-height:80vh;border:3px solid #fff;border-radius:14px;background:#062d40;box-shadow:0 12px 40px #0008}.student-magnifier-frame img{position:absolute;max-width:none;object-fit:fill;pointer-events:none;user-select:none;-webkit-user-drag:none}.student-magnifier-hint{margin:0;color:#fff;text-align:center;font-weight:750}.student-compare img{touch-action:none;user-select:none;-webkit-user-drag:none}';
+    magnifierStyle.textContent='.student-magnifier{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:#001821e8;touch-action:none;pointer-events:none}.student-magnifier-frame{position:relative;overflow:hidden;box-sizing:border-box;width:100vw;height:100vh;border:0;border-radius:0;background:#062d40}.student-magnifier-frame img{position:absolute;max-width:none;object-fit:fill;pointer-events:none;user-select:none;-webkit-user-drag:none}.student-magnifier-hint{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));margin:0;padding:8px 12px;border-radius:20px;background:#001821c9;color:#fff;text-align:center;font-weight:750}.student-compare figure{position:relative}.student-magnifier-indicator{position:absolute;top:10px;right:10px;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#001821b8;font-size:24px;line-height:1;opacity:0;transform:scale(.9);transition:opacity .15s,transform .15s;pointer-events:none}.student-compare img:hover+.student-magnifier-indicator{opacity:1;transform:scale(1)}.student-compare img{touch-action:none;user-select:none;-webkit-user-drag:none}';
     document.head.append(magnifierStyle);
     const magnifier=document.createElement('div');
     magnifier.id='studentMagnifier';magnifier.className='student-magnifier hidden';
@@ -338,6 +338,10 @@
     magnifier.append(magnifierFrame,magnifierHint);document.body.append(magnifier);
     let magnifiedSource=null,magnifierPointerId=null,magnifierX=0,magnifierY=0,magnifierGestureOnCarousel=false;
     const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+    [panel.querySelector('#studentOwn'),panel.querySelector('#studentReference')].forEach(image=>{
+      const indicator=document.createElement('span');indicator.className='student-magnifier-indicator';indicator.textContent='🔍';indicator.setAttribute('aria-hidden','true');
+      image.insertAdjacentElement('afterend',indicator);
+    });
     function updateMagnifier(x,y){
       if(!magnifiedSource?.naturalWidth||!magnifiedSource?.naturalHeight)return;
       magnifierX=x;magnifierY=y;
@@ -345,14 +349,15 @@
       const sourceScale=Math.min(bounds.width/width,bounds.height/height),renderedWidth=width*sourceScale,renderedHeight=height*sourceScale;
       const contentLeft=bounds.left+(bounds.width-renderedWidth)/2,contentTop=bounds.top+(bounds.height-renderedHeight)/2;
       const xRatio=clamp((x-contentLeft)/renderedWidth,0,1),yRatio=clamp((y-contentTop)/renderedHeight,0,1);
-      const scale=Math.min(window.innerWidth*.9/width,window.innerHeight*.76/height,1);
-      const frameWidth=Math.max(1,width*scale),frameHeight=Math.max(1,height*scale);
+      const frameWidth=Math.max(1,window.innerWidth),frameHeight=Math.max(1,window.innerHeight);
+      const scale=Math.max(frameWidth/width,frameHeight/height);
+      const magnifiedWidth=width*scale*2,magnifiedHeight=height*scale*2;
       magnifierFrame.style.width=`${frameWidth}px`;magnifierFrame.style.height=`${frameHeight}px`;
       const sourceUrl=magnifiedSource.currentSrc||magnifiedSource.src;
       if(magnifierImage.dataset.source!==sourceUrl){magnifierImage.dataset.source=sourceUrl;magnifierImage.src=sourceUrl;magnifierImage.alt=magnifiedSource.alt||'Vergrößertes Foto';}
-      magnifierImage.style.width=`${frameWidth*2}px`;magnifierImage.style.height=`${frameHeight*2}px`;
-      magnifierImage.style.left=`${frameWidth*(.5-2*clamp(xRatio,.25,.75))}px`;
-      magnifierImage.style.top=`${frameHeight*(.5-2*clamp(yRatio,.25,.75))}px`;
+      magnifierImage.style.width=`${magnifiedWidth}px`;magnifierImage.style.height=`${magnifiedHeight}px`;
+      magnifierImage.style.left=`${clamp(frameWidth/2-magnifiedWidth*xRatio,frameWidth-magnifiedWidth,0)}px`;
+      magnifierImage.style.top=`${clamp(frameHeight/2-magnifiedHeight*yRatio,frameHeight-magnifiedHeight,0)}px`;
     }
     function closeMagnifier(event){
       if(!magnifiedSource||(event?.pointerId!==undefined&&event.pointerId!==magnifierPointerId))return;
