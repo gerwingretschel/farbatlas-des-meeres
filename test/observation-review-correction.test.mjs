@@ -49,7 +49,7 @@ function node(id=''){
   return n;
 }
 function setupDom(){
-  const ids=['reviewLoadExc','reviewLoad','reviewExc','reviewList','reviewDetail','reviewTitle','reviewMeta','reviewOriginal',
+  const ids=['reviewLoadExc','reviewLoad','reviewExc','reviewList','reviewPaging','reviewPrev','reviewNext','reviewPageInfo','reviewDetail','reviewTitle','reviewMeta','reviewOriginal',
     'reviewPhoto','reviewLevel','reviewFields','reviewPlace','reviewDescription','reviewNote','reviewApprove','reviewWithdraw',
     'reviewSave','reviewHistory','reviewStatus','sharedLoad','sharedList','sharedStatus'];
   const map=new Map(ids.map(k=>['#'+k,node(k)]));
@@ -97,6 +97,47 @@ test('Browserfluss: Foto bleibt sofort nach Speichern, verständliche Einreichun
   assert.equal(map.get('#reviewPhoto').hidden,false);
   assert.equal(map.get('#review-de').value,'Koralle');
   assert.equal(map.get('#reviewOriginal').textContent.includes('"level"'),false);
+});
+
+test('Kursleiterprüfung zeigt sechs Fotokacheln mit Status, Paging und Bearbeitung',async()=>{
+  const {map,doc}=setupDom();
+  const rows=Array.from({length:8},(_,index)=>{
+    const item={...structuredClone(original),id:`a12b1234-1234-4123-8123-123456789ab${index}`,
+      teamName:`Team ${index+1}`,revision:index+1,taxonomy:{level:'gruppe',group:'Fische',de:`Fisch ${index+1}`}};
+    if(index===0)item.review={status:'freigegeben',taxonomy:item.taxonomy,history:[]};
+    return publicReviewItem(item);
+  });
+  const fetch=async(url,options)=>{
+    const body=JSON.parse(options.body);
+    if(body.action==='excursion-list')return{ok:true,json:async()=>({excursions:[{id:exc,title:'Jan2027',datasetName:'Rotes Meer'}]})};
+    if(body.action==='review-list')return{ok:true,json:async()=>({observations:rows})};
+    if(body.action==='shared-photo')return{ok:true,json:async()=>({data:'/9j/2Q=='})};
+    throw Error('unexpected '+body.action);
+  };
+  const window={addEventListener(){},FarbatlasDialogs:{confirm:async()=>true}};
+  const client=await fs.readFile(path.join(here,'../observation-review-client.js'),'utf8');
+  vm.runInNewContext(client,{document:doc,window,sessionStorage:{getItem:()=> 'test-token'},fetch,console},{filename:'observation-review-client.js'});
+  doc.onReady();
+  await map.get('#reviewLoadExc').onclick();
+  await map.get('#reviewLoad').onclick();
+  assert.equal(map.get('#reviewList').children.length,6);
+  assert.equal(map.get('#reviewList').children[0].className,'review-observation-card');
+  assert.equal(map.get('#reviewList').children[0].children[1].textContent,'F');
+  assert.equal(map.get('#reviewList').children[1].children[1].textContent,'R2');
+  assert.equal(map.get('#reviewPrev').disabled,true);
+  assert.equal(map.get('#reviewNext').disabled,false);
+  assert.equal(map.get('#reviewPageInfo').textContent,'Seite 1 von 2');
+  assert.match(doc.head.children[0].textContent,/repeat\(6,minmax\(0,1fr\)\)/);
+  await map.get('#reviewList').children[0].onclick();
+  assert.equal(map.get('#reviewDetail').hidden,false);
+  assert.equal(map.get('#reviewList').children[0].children[0].src,'data:image/jpeg;base64,/9j/2Q==');
+  map.get('#reviewNext').onclick();
+  assert.equal(map.get('#reviewList').children.length,2);
+  assert.equal(map.get('#reviewPageInfo').textContent,'Seite 2 von 2');
+  assert.equal(map.get('#reviewNext').disabled,true);
+  map.get('#reviewPrev').onclick();
+  assert.equal(map.get('#reviewList').children.length,6);
+  assert.equal(map.get('#reviewPageInfo').textContent,'Seite 1 von 2');
 });
 
 test('freigegebene Teamfotos laden direkt und öffnen die vollständige Galerie beim Anklicken',async()=>{

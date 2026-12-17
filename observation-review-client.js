@@ -6,7 +6,7 @@
   const leaderToken = () => sessionStorage.getItem('farbatlasAdminTokenV09') || sessionStorage.getItem('farbatlasCourseTokenV1') || '';
   const studentToken = () => sessionStorage.getItem('farbatlasStudentTeamV1') || '';
   const taxFields = ['group','family','genus','species','de','en'];
-  const state = { excursions: [], selected:'', observations:[], selectedItem:null, shared:[], selectedShared:'', photos:new Map(), photoTiles:new Map() };
+  const state = { excursions: [], selected:'', observations:[], selectedItem:null, reviewPage:0, reviewPhotos:new Map(), reviewPhotoRequests:new Map(), reviewPhotoTiles:new Map(), shared:[], selectedShared:'', photos:new Map(), photoTiles:new Map() };
   async function api(path, action, token, data={}) {
     if(!token)throw new Error('Bitte zuerst anmelden.');
     const response=await fetch(path,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({action,...data})});
@@ -24,7 +24,7 @@
     section.innerHTML=`<div class="access-card review-workspace"><h3>Kursleiterprüfung – Teambeobachtungen</h3><p>Korrekturen und Freigaben betreffen ausschließlich Teambeobachtungen. Der Referenzatlas bleibt unverändert.</p>
       <div class="review-actions"><button id="reviewLoadExc" class="btn">Exkursionen laden</button><label>Exkursion <select id="reviewExc"></select></label><button id="reviewLoad" class="btn primary">Beobachtungen laden</button></div>
       <p id="reviewStatus" role="status" aria-live="polite">Bitte als Kursleitung oder Administrator anmelden.</p>
-      <div class="review-columns"><div id="reviewList" class="review-list"></div><div id="reviewDetail" hidden>
+      <div class="review-columns"><div id="reviewList" class="review-list" aria-label="Teambeobachtungen"></div><div id="reviewPaging" class="review-paging"><button id="reviewPrev" class="btn" type="button">Zurück</button><span id="reviewPageInfo"></span><button id="reviewNext" class="btn" type="button">Weiter</button></div><div id="reviewDetail" hidden>
       <h4 id="reviewTitle"></h4><p id="reviewMeta"></p><img id="reviewPhoto" class="review-photo" alt="Foto der Teambeobachtung" hidden>
       <p id="reviewOriginal"></p><label>Bestimmungsstufe <select id="reviewLevel"><option value="unbestimmt">Unbestimmt</option><option value="gruppe">Gruppe</option><option value="familie">Familie</option><option value="gattung">Gattung</option><option value="art">Art</option></select></label>
       <div id="reviewFields" class="review-fields"></div><label>Fundort <input id="reviewPlace" maxlength="100"></label>
@@ -36,11 +36,12 @@
     sharedPanel.innerHTML=`<div class="access-card review-workspace"><h3>Gemeinsame Teambeobachtungen</h3><p>Nur von der Kursleitung freigegebene Beobachtungen derselben Exkursion. Keine Änderung am Referenzatlas.</p>
       <div class="review-actions"><button id="sharedLoad" class="btn primary">Freigaben laden</button><span id="sharedStatus" role="status" aria-live="polite"></span></div><div id="sharedList" class="review-gallery"></div></div>`;
     $('.access-stack').prepend(sharedPanel);$('.access-stack').prepend(sharedButton);$('.access-stack').prepend(section);$('.access-stack').prepend(button);
-    const style=document.createElement('style');style.textContent=`.review-workspace{display:grid;gap:12px;min-width:0}.review-workspace label{display:grid;gap:4px;min-width:0}.review-workspace input,.review-workspace select,.review-workspace textarea{box-sizing:border-box;min-width:0;width:100%;padding:9px;border:1px solid #aeced0;border-radius:8px}.review-actions{display:flex;align-items:end;gap:8px;flex-wrap:wrap}.review-actions label{flex:1 1 210px}.review-columns{display:grid;grid-template-columns:minmax(160px,1fr) minmax(0,2fr);gap:12px}.review-list{display:grid;gap:7px;max-height:65vh;overflow-y:auto;align-content:start}.review-list button{text-align:left;white-space:normal}.review-list button[aria-pressed="true"]{outline:3px solid #119b9b}.review-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.review-photo{display:block;max-width:100%;max-height:320px;object-fit:contain}.review-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}.review-gallery article{position:relative;aspect-ratio:1;padding:0;border:1px solid #a9ced4;border-radius:10px;min-width:0;overflow:hidden;background:#e4f0f2}.review-gallery article img{display:block;width:100%;height:100%;object-fit:cover}.shared-observation-placeholder{display:grid;place-items:center;width:100%;height:100%;color:#56727a;font-size:38px}.shared-observation-view{position:absolute;right:5px;bottom:5px;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:#087f9c;color:#fff;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 3px 10px #0005}.shared-observation-view:disabled{opacity:.55;cursor:wait}@media(max-width:640px){.review-columns{grid-template-columns:1fr}}`;style.textContent+=`.review-gallery .shared-observation-card{position:relative;display:block;width:100%;aspect-ratio:1;padding:0;overflow:hidden;border:1px solid #a9ced4;border-radius:10px;background:#e4f0f2;cursor:pointer}.review-gallery .shared-observation-card img{display:block;width:100%;height:100%;object-fit:cover}.review-gallery .shared-observation-card:disabled{cursor:wait}.shared-observation-loading{display:grid;place-items:center;width:100%;height:100%;color:#56727a;font-size:28px}.shared-observation-card:focus-visible{outline:3px solid #087f9c;outline-offset:2px}`;document.head.append(style);
+    const style=document.createElement('style');style.textContent=`.review-workspace{display:grid;gap:12px;min-width:0}.review-workspace label{display:grid;gap:4px;min-width:0}.review-workspace input,.review-workspace select,.review-workspace textarea{box-sizing:border-box;min-width:0;width:100%;padding:9px;border:1px solid #aeced0;border-radius:8px}.review-actions{display:flex;align-items:end;gap:8px;flex-wrap:wrap}.review-actions label{flex:1 1 210px}.review-columns{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.review-list{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-content:start}.review-observation-card{position:relative;display:block;width:100%;aspect-ratio:1;padding:0;overflow:hidden;border:1px solid #a9ced4;border-radius:10px;min-width:0;background:#e4f0f2;cursor:pointer}.review-observation-card img{display:block;width:100%;height:100%;object-fit:cover}.review-observation-card[aria-pressed="true"]{outline:3px solid #119b9b;outline-offset:1px}.review-observation-placeholder{display:grid;place-items:center;width:100%;height:100%;color:#56727a;font-size:32px}.review-observation-badge{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:36px;height:36px;border:2px solid #fff;border-radius:50%;color:#fff;font-size:12px;font-weight:700;line-height:1;box-shadow:0 2px 6px #0006}.review-observation-badge.released{background:#198754}.review-observation-badge.in-review{background:#c62828}.review-paging{display:flex;justify-content:center;align-items:center;gap:12px}.review-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.review-photo{display:block;max-width:100%;max-height:320px;object-fit:contain}.review-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}.review-gallery article{position:relative;aspect-ratio:1;padding:0;border:1px solid #a9ced4;border-radius:10px;min-width:0;overflow:hidden;background:#e4f0f2}.review-gallery article img{display:block;width:100%;height:100%;object-fit:cover}.shared-observation-placeholder{display:grid;place-items:center;width:100%;height:100%;color:#56727a;font-size:38px}.shared-observation-view{position:absolute;right:5px;bottom:5px;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:#087f9c;color:#fff;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 3px 10px #0005}.shared-observation-view:disabled{opacity:.55;cursor:wait}@media(max-width:800px){.review-list{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:460px){.review-list{grid-template-columns:repeat(2,minmax(0,1fr))}}`;style.textContent+=`.review-gallery .shared-observation-card{position:relative;display:block;width:100%;aspect-ratio:1;padding:0;overflow:hidden;border:1px solid #a9ced4;border-radius:10px;background:#e4f0f2;cursor:pointer}.review-gallery .shared-observation-card img{display:block;width:100%;height:100%;object-fit:cover}.review-gallery .shared-observation-card:disabled{cursor:wait}.shared-observation-loading{display:grid;place-items:center;width:100%;height:100%;color:#56727a;font-size:28px}.shared-observation-card:focus-visible,.review-observation-card:focus-visible{outline:3px solid #087f9c;outline-offset:2px}`;document.head.append(style);
     $('#reviewFields').innerHTML=taxFields.map(k=>`<label>${({group:'Gruppe',family:'Familie',genus:'Gattung',species:'Art',de:'Deutscher Name',en:'Englischer Name'})[k]}<input id="review-${k}" maxlength="100"></label>`).join('');
     button.onclick=()=>section.classList.toggle('hidden');sharedButton.onclick=()=>sharedPanel.classList.toggle('hidden');
     $('#reviewLoadExc').onclick=()=>safe(loadExcursions);$('#reviewLoad').onclick=()=>safe(loadReviews);
-    $('#reviewExc').onchange=()=>{state.selected=$('#reviewExc').value;state.observations=[];state.selectedItem=null;$('#reviewPhoto').removeAttribute('src');delete $('#reviewPhoto').dataset.observationKey;renderReviews();};
+    $('#reviewPrev').onclick=()=>changeReviewPage(-1);$('#reviewNext').onclick=()=>changeReviewPage(1);
+    $('#reviewExc').onchange=()=>{state.selected=$('#reviewExc').value;state.observations=[];state.selectedItem=null;state.reviewPage=0;state.reviewPhotos.clear();$('#reviewPhoto').removeAttribute('src');delete $('#reviewPhoto').dataset.observationKey;renderReviews();};
     $('#reviewSave').onclick=()=>safe(()=>change('review-save'));$('#reviewApprove').onclick=()=>safe(()=>change('review-approve'));
     $('#reviewWithdraw').onclick=()=>safe(()=>change('review-withdraw'));$('#sharedLoad').onclick=()=>safe(loadShared,true);
     window.addEventListener('farbatlas:student-team-session',()=>{state.shared=[];state.selectedShared='';state.photos.clear();state.photoTiles.clear();renderShared();});
@@ -52,13 +53,16 @@
     state.excursions=response.excursions||[];const select=$('#reviewExc');select.replaceChildren();
     for(const e of state.excursions){const option=document.createElement('option');option.value=e.id;option.textContent=e.title+' · '+e.datasetName;select.append(option);}
     select.value=state.excursions.some(e=>e.id===state.selected)?state.selected:state.excursions[0]?.id||'';
-    state.selected=select.value;state.selectedItem=null;state.observations=[];$('#reviewPhoto').removeAttribute('src');delete $('#reviewPhoto').dataset.observationKey;renderReviews();
+    state.selected=select.value;state.selectedItem=null;state.observations=[];state.reviewPage=0;state.reviewPhotos.clear();$('#reviewPhoto').removeAttribute('src');delete $('#reviewPhoto').dataset.observationKey;renderReviews();
     status(`${state.excursions.length} Exkursion(en) verfügbar.`);
   }
   async function loadReviews(){
     if(!state.selected)throw new Error('Bitte eine Exkursion auswählen.');
     const result=await request('review-list',{excursionId:state.selected});state.observations=result.observations||[];
-    state.selectedItem=state.observations.find(o=>o.id===state.selectedItem?.id)||null;
+    state.reviewPhotos.clear();
+    const selectedIndex=state.observations.findIndex(o=>o.id===state.selectedItem?.id);
+    state.selectedItem=selectedIndex<0?null:state.observations[selectedIndex];
+    state.reviewPage=selectedIndex<0?0:Math.floor(selectedIndex/6);
     renderReviews();status(`${state.observations.length} Beobachtungen geladen.`);
   }
   function displayTitle(o){const t=o.review?.taxonomy||o.taxonomy||o.original?.taxonomy||{};return t.de||[t.genus,t.species].filter(Boolean).join(' ')||t.group||'Unbestimmt';}
@@ -73,11 +77,63 @@
     return 'Eingereicht: '+details.join(' · ');
   }
   function photoIdentity(o){return `${o.excursionId}:${o.id}`;}
+  function changeReviewPage(offset){
+    const pageCount=Math.max(1,Math.ceil(state.observations.length/6));
+    const next=state.reviewPage+offset;
+    if(next<0||next>=pageCount)return;
+    state.reviewPage=next;state.reviewPhotos.clear();state.selectedItem=null;renderReviews();
+  }
+  function loadReviewPhoto(o){
+    const key=photoIdentity(o),cached=state.reviewPhotos.get(key);
+    if(cached)return Promise.resolve(cached);
+    if(!state.reviewPhotoRequests.has(key)){
+      const page=state.reviewPage,excursionId=state.selected;
+      const pending=request('shared-photo',{excursionId:o.excursionId,id:o.id}).then(result=>{
+        const source='data:image/jpeg;base64,'+result.data;
+        if(state.selected===excursionId&&state.reviewPage===page)state.reviewPhotos.set(key,source);
+        return source;
+      }).finally(()=>state.reviewPhotoRequests.delete(key));
+      state.reviewPhotoRequests.set(key,pending);
+    }
+    return state.reviewPhotoRequests.get(key);
+  }
+  function renderReviewTilePhoto(o){
+    const key=photoIdentity(o),tile=state.reviewPhotoTiles.get(key);
+    if(!tile)return;
+    const cached=state.reviewPhotos.get(key);
+    if(cached){tile.image.src=cached;tile.button.replaceChildren(tile.image,tile.badge);return;}
+    loadReviewPhoto(o).then(source=>{
+      const current=state.reviewPhotoTiles.get(key);
+      if(!current)return;
+      current.image.src=source;current.button.replaceChildren(current.image,current.badge);
+    }).catch(error=>{
+      const current=state.reviewPhotoTiles.get(key);
+      if(!current)return;
+      current.placeholder.textContent='⚠';current.placeholder.title=error.message;
+      current.button.setAttribute('aria-label',`Foto konnte nicht geladen werden: ${displayTitle(o)} · Team ${o.teamName}`);
+    });
+  }
   function renderReviews(){
-    const list=$('#reviewList');list.replaceChildren();$('#reviewDetail').hidden=!state.selectedItem;
-    for(const o of state.observations){const b=document.createElement('button');b.className='btn';b.type='button';b.setAttribute('aria-pressed',String(o.id===state.selectedItem?.id));
-      b.textContent=`${o.teamName} · ${displayTitle(o)} · ${o.reviewStatus} (Revision ${o.revision})`;
-      b.onclick=()=>safe(async()=>{state.selectedItem=o;renderReviews();await showPhoto(o);});list.append(b);}
+    const list=$('#reviewList');list.replaceChildren();state.reviewPhotoTiles.clear();$('#reviewDetail').hidden=!state.selectedItem;
+    const pageCount=Math.max(1,Math.ceil(state.observations.length/6));
+    state.reviewPage=Math.min(state.reviewPage,pageCount-1);
+    const start=state.reviewPage*6;
+    for(const o of state.observations.slice(start,start+6)){
+      const button=document.createElement('button');button.className='review-observation-card';button.type='button';
+      button.setAttribute('aria-pressed',String(o.id===state.selectedItem?.id));
+      const released=o.reviewStatus==='freigegeben';
+      button.setAttribute('aria-label',`Team ${o.teamName}: ${displayTitle(o)} · ${released?'freigegeben':'in Prüfung'}, Revision ${o.revision}`);
+      const image=document.createElement('img');image.alt='';
+      const placeholder=document.createElement('span');placeholder.className='review-observation-placeholder';placeholder.textContent='…';placeholder.setAttribute('aria-hidden','true');
+      const badge=document.createElement('span');badge.className=`review-observation-badge ${released?'released':'in-review'}`;badge.textContent=released?'F':`R${o.revision}`;badge.setAttribute('aria-hidden','true');
+      button.append(placeholder,badge);
+      button.onclick=()=>safe(async()=>{state.selectedItem=o;renderReviews();await showPhoto(o);});
+      list.append(button);state.reviewPhotoTiles.set(photoIdentity(o),{button,image,placeholder,badge});renderReviewTilePhoto(o);
+    }
+    $('#reviewPaging').hidden=pageCount<=1;
+    $('#reviewPrev').disabled=state.reviewPage===0;
+    $('#reviewNext').disabled=state.reviewPage>=pageCount-1;
+    $('#reviewPageInfo').textContent=`Seite ${state.reviewPage+1} von ${pageCount}`;
     if(!state.observations.length)list.textContent='Keine Beobachtungen vorhanden.';
     if(!state.selectedItem)return;
     const o=state.selectedItem,t=o.review?.taxonomy||o.original.taxonomy||{};
@@ -98,9 +154,9 @@
     }else img.hidden=false;
   }
   async function showPhoto(o){
-    const result=await request('shared-photo',{excursionId:o.excursionId,id:o.id});
+    const source=await loadReviewPhoto(o);
     if(!state.selectedItem||photoIdentity(state.selectedItem)!==photoIdentity(o))return;
-    const img=$('#reviewPhoto');img.src='data:image/jpeg;base64,'+result.data;img.dataset.observationKey=photoIdentity(o);img.hidden=false;
+    const img=$('#reviewPhoto');img.src=source;img.dataset.observationKey=photoIdentity(o);img.hidden=false;
   }
   async function change(action){
     const o=state.selectedItem;if(!o)throw new Error('Bitte eine Beobachtung auswählen.');
