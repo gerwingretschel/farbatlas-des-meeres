@@ -97,3 +97,32 @@ test('Browserfluss: Foto bleibt sofort nach Speichern, verständliche Einreichun
   assert.equal(map.get('#review-de').value,'Koralle');
   assert.equal(map.get('#reviewOriginal').textContent.includes('"level"'),false);
 });
+
+test('freigegebene Teambeobachtungen werden als kompakte Bildkacheln angezeigt',async()=>{
+  const {map,doc}=setupDom();
+  const shared={id,teamName:'Blau',excursionId:exc,taxonomy:{level:'gruppe',de:'Koralle'}};
+  const fetch=async(url,options)=>{
+    const body=JSON.parse(options.body);
+    if(body.action==='excursion-team-session')return{ok:true,json:async()=>({excursion:{id:exc}})};
+    if(body.action==='shared-list')return{ok:true,json:async()=>({observations:[shared]})};
+    if(body.action==='shared-photo')return{ok:true,json:async()=>({data:'/9j/2Q=='})};
+    throw Error('unexpected '+body.action);
+  };
+  const window={addEventListener(){}};
+  const client=await fs.readFile(path.join(here,'../observation-review-client.js'),'utf8');
+  vm.runInNewContext(client,{document:doc,window,sessionStorage:{getItem:()=> 'test-token'},fetch,console},{filename:'observation-review-client.js'});
+  doc.onReady();
+  await map.get('#sharedLoad').onclick();
+  const article=map.get('#sharedList').children[0];
+  assert.equal(article.className,'shared-observation-card');
+  assert.equal(article.children[0].className,'shared-observation-placeholder');
+  const view=article.children[1];
+  assert.equal(view.className,'shared-observation-view');
+  assert.equal(view['aria-label'],'Foto anzeigen: Koralle · Team Blau');
+  await view.onclick();
+  assert.equal(article.children.length,1);
+  assert.equal(article.children[0].alt,'Freigegebenes Teamfoto: Koralle · Team Blau');
+  assert.equal(article.children[0].src,'data:image/jpeg;base64,/9j/2Q==');
+  assert.match(doc.head.children[0].textContent,/repeat\(auto-fill,minmax\(110px,1fr\)\)/);
+  assert.match(doc.head.children[0].textContent,/aspect-ratio:1/);
+});
