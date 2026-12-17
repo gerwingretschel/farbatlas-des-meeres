@@ -136,6 +136,11 @@ test('Team observation previews are square image-only tiles with icon actions an
  assert.match(src,/\.student-card img\{display:block;width:100%;height:100%;object-fit:cover\}/);
  assert.match(src,/Auf diesem Gerät gespeicherte Bestimmungen/);
 });
+test('Deleting a synced team observation warns that the server image will be permanently deleted',()=>{
+ const queue=src.slice(src.indexOf('async function renderQueue()'),src.indexOf('async function refreshIdentity()'));
+ assert.match(queue,/const warning=row\.revision\?'\\n\\nACHTUNG - nach einer Synchronisation wird das Bild auch vom Server endgültig gelöscht':''/);
+ assert.match(queue,/confirm\(`Diese Beobachtung entfernen\?\$\{warning\}`\)/);
+});
 test('Team observation gallery renders at most six previews per page and clamps the active page',()=>{
  const start=src.indexOf('function paginateQueue('),end=src.indexOf('function clearFields(',start);
  const sandbox={QUEUE_PAGE_SIZE:6};
