@@ -35,7 +35,11 @@ test('Schüler- und Prüfungstaxonomie validieren Namen bei grober Bestimmung',(
   assert.equal(cleanTaxonomy(edited).de,'Koralle');
   assert.equal(cleanReviewTaxonomy(edited).de,'Koralle');
   assert.equal(publicReviewItem({...original,taxonomy:cleanTaxonomy(edited)}).original.taxonomy.de,'Koralle');
-  assert.equal(cleanReviewTaxonomy({...edited,level:'unbestimmt'}).de,'');
+  const undetermined=cleanTaxonomy({level:'unbestimmt',group:'Lippfische',de:'Grauer Lippfisch'});
+  assert.equal(undetermined.group,'Lippfische');
+  assert.equal(undetermined.de,'Grauer Lippfisch');
+  assert.equal(publicReviewItem({...original,taxonomy:undetermined}).original.taxonomy.de,'Grauer Lippfisch');
+  assert.equal(cleanReviewTaxonomy({...edited,level:'unbestimmt'}).de,'Koralle');
   assert.throws(()=>cleanReviewTaxonomy({...edited,de:'<script>'}));
   assert.throws(()=>cleanReviewTaxonomy({...edited,de:'x'.repeat(101)}));
   assert.throws(()=>cleanReviewTaxonomy({...edited,group:''}));
@@ -61,7 +65,7 @@ function setupDom(){
 }
 test('Browserfluss: Foto bleibt sofort nach Speichern, verständliche Einreichung, Name nach Laden',async()=>{
   const {map,doc}=setupDom();
-  let live=structuredClone(original),photoCalls=0;
+  let live={...structuredClone(original),taxonomy:cleanTaxonomy({level:'unbestimmt',group:'Lippfische',de:'Grauer Lippfisch'})},photoCalls=0;
   const fetch=async (url,options)=>{
     const body=JSON.parse(options.body);let result;
     if(body.action==='excursion-list')result={excursions:[{id:exc,title:'Jan2027',datasetName:'Rotes Meer'}]};
@@ -81,6 +85,10 @@ test('Browserfluss: Foto bleibt sofort nach Speichern, verständliche Einreichun
   assert.equal(map.get('#reviewPhoto').hidden,false);
   assert.equal(photoCalls,1);
   assert.ok(map.get('#reviewOriginal').textContent.includes('Bestimmungsstufe: Unbestimmt'));
+  assert.ok(map.get('#reviewOriginal').textContent.includes('Gruppe: Lippfische'));
+  assert.ok(map.get('#reviewOriginal').textContent.includes('Deutscher Name: Grauer Lippfisch'));
+  assert.equal(map.get('#review-group').value,'Lippfische');
+  assert.equal(map.get('#review-de').value,'Grauer Lippfisch');
   assert.ok(!map.get('#reviewOriginal').textContent.includes('{'));
   assert.ok(map.get('#reviewOriginal').textContent.includes('Fundort: Pula'));
   map.get('#reviewLevel').value='gruppe';map.get('#review-group').value='Nesseltiere (Cnidaria)';map.get('#review-de').value='Koralle';

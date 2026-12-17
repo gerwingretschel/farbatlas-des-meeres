@@ -56,7 +56,7 @@ test('JPEG and partial determination validation',()=>{
  assert.throws(()=>validatePhoto('AAAA'));assert.throws(()=>validatePhoto('!bad!'));
  assert.equal(cleanTaxonomy({level:'gruppe',group:'Fische',species:'Fake'}).species,'');
  assert.throws(()=>cleanTaxonomy({level:'art',group:'Fische',species:'cruentatus'}));
- assert.equal(cleanTaxonomy({level:'unbestimmt',species:'Fake'}).species,'');
+ assert.equal(cleanTaxonomy({level:'unbestimmt',species:'Fake'}).species,'Fake');
  assert.deepEqual(cleanObservationMetadata({place:'  Kvarner Bucht  ',author:'Team Blau'}),{place:'Kvarner Bucht',author:'Team Blau'});
  assert.throws(()=>cleanObservationMetadata({place:'<script>'}));
 });
@@ -88,6 +88,12 @@ test('create, idempotent retry, team separation, image and revision conflict',as
  const savedGroupObservation=(await api('observations-list')).body.observations.find(item=>item.id===groupId);
  assert.equal(savedGroupObservation.taxonomy.group,'Fische');
  assert.equal(savedGroupObservation.taxonomy.de,'Rotmaulgrundel');
+ const unknownId=crypto.randomUUID();
+ assert.equal((await api('observation-create',{id:unknownId,photo:photo(),taxonomy:{level:'unbestimmt',group:'Lippfische',de:'Grauer Lippfisch'}})).status,201);
+ const savedUnknownObservation=(await api('observations-list')).body.observations.find(item=>item.id===unknownId);
+ assert.equal(savedUnknownObservation.taxonomy.level,'unbestimmt');
+ assert.equal(savedUnknownObservation.taxonomy.group,'Lippfische');
+ assert.equal(savedUnknownObservation.taxonomy.de,'Grauer Lippfisch');
 });
 test('leader scoped list and revocation; original dataset and images never changed',async()=>{
  assert.equal((await api('observations-list',{excursionId:exc},teacher)).status,200);
