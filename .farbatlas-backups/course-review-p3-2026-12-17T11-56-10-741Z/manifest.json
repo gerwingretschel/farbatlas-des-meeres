@@ -1,0 +1,54 @@
+{
+  "version": "course-review-p3",
+  "createdAt": "2026-12-17T11:56:10.767Z",
+  "changed": [
+    {
+      "path": "index.html",
+      "oldHash": "ef05f02eb1f84717a822e4429b5554f7024cb01d960a1100bd9335c43603edce",
+      "newHash": "ace0d13524720cba67e7421d2e4259fa625c9b35519bbec2ca4cc9c217a8891a",
+      "wasPresent": true
+    },
+    {
+      "path": "inject-v10.mjs",
+      "oldHash": "901a7f0a7433a35249c46d8845bac5dce9779f5a44de87975d1d9d4a2a465b40",
+      "newHash": "4f446637430208b33f885c9f2c55227fc7d9a3b2dbefda988579b78c4ec6f7ef",
+      "wasPresent": true
+    },
+    {
+      "path": "farbatlas-sw.js",
+      "oldHash": "b6a240d7dd05e8ba2f74e44fa16f79a809302b11ed01ca7cf37d495e2de023ae",
+      "newHash": "4c5b703285343f65202f00e09ecd3d9283866c61e248a32ce843e3faf8a95b9b",
+      "wasPresent": true
+    },
+    {
+      "path": "netlify/functions/student-observations.mjs",
+      "oldHash": "c33cc67ef7cf3a66fd8ce7c7e37e653fc31a92b987ea97e6105b133e9cd250de",
+      "newHash": "a2ff8b02ceed0a6c3bc95d0969126a9bba7f95a8ef9e4b9e94204c99a9d8a3bb",
+      "wasPresent": true
+    },
+    {
+      "path": "observation-review-client.js",
+      "oldHash": null,
+      "newHash": "1b70650d51cfa0e7c8060cc8464a99d951bf5f7bd5f16acbd97e631b322e3341",
+      "wasPresent": false
+    },
+    {
+      "path": "netlify/functions/observation-reviews.mjs",
+      "oldHash": null,
+      "newHash": "7ef52e68433ad8530f22aa53e5efc2feb29966de6a3a2074612e96eee9ea9870",
+      "wasPresent": false
+    },
+    {
+      "path": "netlify/functions/lib/observation-review-utils.mjs",
+      "oldHash": null,
+      "newHash": "62c9577537dc40efd5be50f062dda776726bca22bb2aa4384a99e28a00d9fb1f",
+      "wasPresent": false
+    },
+    {
+      "path": "test/observation-review.test.mjs",
+      "oldHash": null,
+      "newHash": "0adc426050ea4c0c3434ca804685c52a32661a486fb6a174dc928a1f6cab1b8b",
+      "wasPresent": false
+    }
+  ]
+}

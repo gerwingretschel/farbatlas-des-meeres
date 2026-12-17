@@ -155,8 +155,12 @@ export default async req => {
       if (actor.role!=='studentTeam') throw new ExcursionError('Nur das eigene Team darf bearbeiten.',403);
       const {store,item}=await readItem(body,actor);
       if (item.data.teamId!==actor.team.id) throw new ExcursionError('Fremde Teambeobachtung.',403);
+      // P3_REVIEW_GUARD: freigegebene/korrigierte Teambeobachtungen schützen.
+      if (['freigegeben','korrigiert'].includes(item.data.review?.status))
+        throw new ExcursionError('Beobachtung wird von der Kursleitung geprüft oder ist freigegeben. Bitte Kursleitung kontaktieren.',409);
       if (!Number.isInteger(body.expectedRevision) || item.data.revision!==body.expectedRevision) throw new ExcursionError('Beobachtung wurde geändert. Bitte neu laden.',409);
       const next={...item.data,revision:item.data.revision+1,updatedAt:new Date().toISOString()};
+      if (next.review?.status==='in_pruefung') next.review={status:'offen',history:next.review.history||[],updatedAt:next.updatedAt};
       if (body.action==='observation-update') {
         next.taxonomy=cleanTaxonomy(body.taxonomy);
         Object.assign(next,cleanObservationMetadata({

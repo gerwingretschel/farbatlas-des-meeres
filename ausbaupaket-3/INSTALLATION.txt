@@ -1,0 +1,56 @@
+FARBATLAS DES MEERES · AUSBAUPAKET 3 · KURSLEITERPRÜFUNG
+Stand: 17.12.2026
+
+Voraussetzung: bestehendes Farbatlas-Projekt (Ausbaustufe 2), Node.js >= 20, VS Code.
+Nicht in einen neuen Branch wechseln. Keine vorhandenen Datensätze importieren/ersetzen.
+
+AUTOMATISCHE INSTALLATION IM VS-CODE-TERMINAL:
+1. ZIP entpacken und den gesamten Ordner "ausbaupaket-3" in das bestehende Farbatlas-Projektverzeichnis kopieren (neben index.html, nicht in netlify/functions).
+2. In VS Code das BESTEHENDE Farbatlas-Projekt öffnen. Terminal -> Neues Terminal.
+3. Prüfung ohne Änderungen:
+   node ausbaupaket-3/apply-fix.mjs --target . --dry-run
+4. Automatische strukturgetreue Installation:
+   node ausbaupaket-3/apply-fix.mjs --target .
+5. Wenn "Installation + Syntax- und Workflow-Tests erfolgreich" erscheint:
+   npm test
+   npm run build
+   Danach ggf. Änderungen mit GitHub Desktop auf dem bisherigen Branch committen und Netlify deployen.
+
+Der Installer passt nur index.html, inject-v10.mjs, farbatlas-sw.js und
+netlify/functions/student-observations.mjs an. Neue Dateien werden an ihrer
+originalen Verzeichnisposition eingefügt:
+- observation-review-client.js
+- netlify/functions/observation-reviews.mjs
+- netlify/functions/lib/observation-review-utils.mjs
+- test/observation-review.test.mjs
+
+Vor Änderungen legt er eine Sicherung unter
+.farbatlas-backups/course-review-p3-<Zeitstempel>/ an.
+Die Sicherung enthält Originaldateien und ein Prüfsummen-Manifest.
+Abweichende Strukturen führen zum Abbruch. Bei fehlgeschlagenen Syntax- oder
+Workflow-Tests werden Änderungen zurückgenommen, soweit unverändert.
+Eine Wiederholung installiert nichts doppelt. Keine Git-Aktionen, kein Branch,
+kein Löschen oder Migrieren produktiver Datensätze/Bilder, kein Python.
+
+FUNKTIONSUMFANG:
+- Kursleitung / Admin: Exkursion wählen, Teambeobachtungen ansehen, Bild prüfen,
+  Bestimmung/Fundort/Notiz korrigieren, versioniert speichern, freigeben und
+  Freigabe zurücknehmen. Änderungen enthalten Revision, Zeit, Prüfer und Verlauf.
+- Schülerteam: "Freigegebene Teambeobachtungen" zeigt ausschließlich freigegebene
+  Datensätze/Fotos aus der eigenen Exkursion. Andere Teamdaten bleiben privat.
+- Bereits korrigierte/freigegebene Beobachtungen sind gegen nachträgliche
+  Schülerüberschreibung/Löschung gesperrt. Nach Zurücknahme kann erneut
+  korrigiert oder als offen vom Schülerteam bearbeitet werden.
+- Original-Referenzbilder, Datensatz-Schlüssel und sonstige Funktionen werden
+  nicht verändert. Vorhandene Teambeobachtungen bleiben erhalten.
+
+VOR VERÖFFENTLICHUNG BEACHTEN:
+- Für Kursleitung und Teams muss das serverseitige SESSION_SECRET korrekt
+  eingerichtet und die zugehörige Berechtigung/Datenzuweisung gültig sein.
+- Offline erfasste Teambeobachtungen zuerst synchronisieren, dann im Prüfbereich
+  laden; gemeinsame Freigaben benötigen Netzwerkzugriff.
+- Der Auditexport enthielt maskierte Codefragmente; die Installation arbeitet
+  daher bewusst auf den echten, vorliegenden Originaldateien, niemals mit den
+  aus dem Audit rekonstruierten Codefragmenten.
+- Lokal durchgeführte API-Tests ersetzen keinen Test des produktiven
+  Netlify-Deploys und keinen Browser-Test mit echten Rollen/Sitzungen.
