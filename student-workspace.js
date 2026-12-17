@@ -436,7 +436,7 @@
       }
     });
     $('.access-stack').prepend(panel);$('.access-stack').prepend(button);
-    button.onclick=()=>{const show=panel.classList.contains('hidden');panel.classList.toggle('hidden',!show);if(show){safe(refreshIdentity);const header=document.querySelector('header'),headerHeight=header?.getBoundingClientRect().height||0;window.scrollTo({top:Math.max(0,window.scrollY+button.getBoundingClientRect().top-headerHeight),behavior:'smooth'});}};$('#studentCheck').onclick=()=>safe(refreshIdentity);
+    button.onclick=()=>{const show=panel.classList.contains('hidden'),header=document.querySelector('header');panel.classList.toggle('hidden',!show);if(show){safe(refreshIdentity);if(header)header.style.position='static';window.scrollTo({top:Math.max(0,window.scrollY+button.getBoundingClientRect().top),behavior:'smooth'});}else if(header)header.style.removeProperty('position');};$('#studentCheck').onclick=()=>safe(refreshIdentity);
     $('#studentLoadMy').onclick=()=>safe(loadMyObservations);
     $('#studentSave').onclick=()=>safe(save);$('#studentSync').onclick=()=>safe(synchronize);$('#studentLoadReferences').onclick=()=>safe(loadReferences);$('#studentCacheReferences').onclick=()=>safe(cacheAllReferences);$('#studentCopyReference').onclick=()=>safe(copyReferenceTaxonomy);
     $('#studentReferenceGroup').onchange=()=>{state.referenceIndex=0;renderReferenceCarousel();};
