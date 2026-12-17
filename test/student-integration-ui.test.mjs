@@ -145,8 +145,20 @@ test('Deleting a synced team observation warns that the server image will be per
  assert.match(queue,/const deletionPending=row\.status==='zu-löschen'/);
  assert.match(queue,/student-card-delete-mark/);
  assert.match(queue,/mark\.textContent='LÖSCHUNG VORGEMERKT'/);
- assert.match(queue,/if\(deletionPending\)\{use\.disabled=del\.disabled=true/);
+ assert.match(queue,/student-card-delete-undo/);
+ assert.match(queue,/Löschung aufheben/);
+ assert.match(queue,/await put\(STORE,row\.id,restorePendingDeletion\(current\)\)/);
  assert.match(src,/\.student-card-deletion-pending img\{filter:grayscale\(1\);opacity:\.45\}/);
+});
+test('Undoing a pending deletion restores its previous local state without losing edits',()=>{
+ const start=src.indexOf('function restorePendingDeletion('),end=src.indexOf('function clearFields(',start);
+ const sandbox={};vm.createContext(sandbox);
+ vm.runInContext(`${src.slice(start,end)}globalThis.restorePendingDeletion=restorePendingDeletion;`,sandbox);
+ const restore=sandbox.restorePendingDeletion;
+ assert.deepEqual({...restore({id:'edited',revision:4,status:'zu-löschen',statusBeforeDeletion:'geändert',error:'blocked'})},
+  {id:'edited',revision:4,status:'geändert',error:''});
+ assert.deepEqual({...restore({id:'synced',revision:2,status:'zu-löschen',error:'blocked'})},
+  {id:'synced',revision:2,status:'synchronisiert',error:''});
 });
 test('A missing server observation does not stop synchronization and its pending delete is cleared',()=>{
  const sync=src.slice(src.indexOf('async function synchronize()'),src.indexOf('function referenceRecord('));

@@ -128,6 +128,10 @@
     const currentPage=Math.max(0,Math.min(page,pageCount-1));
     return{pageCount,currentPage,rows:rows.slice(currentPage*QUEUE_PAGE_SIZE,(currentPage+1)*QUEUE_PAGE_SIZE)};
   }
+  function restorePendingDeletion(row){
+    const {statusBeforeDeletion,...rest}=row;
+    return{...rest,status:statusBeforeDeletion||(row.revision?'synchronisiert':'bereit'),error:''};
+  }
   function clearFields({keepPhoto=false}={}){setTaxonomy({});$('#studentPlace').value='';$('#studentAuthor').value='';$('#studentNote').value='';$('#studentFile').value='';if(!keepPhoto){state.draftPhoto=null;state.draftPhotoDate='';setOwnPhoto();}}
   async function renderQueue(){
     const rows=(await all(STORE)).filter(x=>x.scope===key());
@@ -152,10 +156,19 @@
       const actions=document.createElement('div');actions.className='student-card-actions';
       const use=document.createElement('button');use.type='button';use.className='student-card-action student-card-edit';use.textContent='✎';use.title='Bestimmung bearbeiten';use.setAttribute('aria-label','Bestimmung bearbeiten');use.onclick=()=>{state.selected=rows.findIndex(x=>x.id===row.id);$('#studentEditId').value=row.id;$('#studentFile').value='';state.draftPhoto=row.blob;state.draftPhotoDate=row.photoDate||'';setTaxonomy(row.taxonomy);$('#studentPlace').value=row.place||'';$('#studentAuthor').value=row.author||'';$('#studentNote').value=row.description||'';setOwnPhoto(urlFor(row.blob));status('Bestimmung bearbeiten und lokal speichern.');const image=$('#studentOwn'),scrollToImage=()=>image.scrollIntoView({behavior:'smooth',block:'center'});const ready=typeof image.decode==='function'?image.decode():Promise.resolve();ready.then(scrollToImage).catch(error=>{status(`Eigenes Foto konnte nicht geladen werden: ${error.message}`,true);scrollToImage();});};
       const del=document.createElement('button');del.type='button';del.className='student-card-action student-card-delete';del.textContent='🗑';del.title='Beobachtung entfernen';del.setAttribute('aria-label','Beobachtung entfernen');del.onclick=()=>safe(async()=>{const warning=row.revision?'\n\nACHTUNG - nach einer Synchronisation wird das Bild auch vom Server endgültig gelöscht':'';if(!await window.FarbatlasDialogs.confirm(`Diese Beobachtung entfernen?${warning}`))return;
-        if(row.revision){await put(STORE,row.id,{...row,status:'zu-löschen',error:''});}
+        if(row.revision){await put(STORE,row.id,{...row,status:'zu-löschen',statusBeforeDeletion:row.status,error:''});}
         else await remove(STORE,row.id);
         await renderQueue();});
-      if(deletionPending){use.disabled=del.disabled=true;const mark=document.createElement('div');mark.className='student-card-delete-mark';mark.textContent='LÖSCHUNG VORGEMERKT';mark.setAttribute('role','status');card.append(img,mark,actions);}
+      if(deletionPending){
+        const mark=document.createElement('div');mark.className='student-card-delete-mark';mark.textContent='LÖSCHUNG VORGEMERKT';mark.setAttribute('role','status');
+        const undo=document.createElement('button');undo.type='button';undo.className='student-card-delete-undo';undo.textContent='Löschung aufheben';undo.disabled=state.busy;undo.onclick=()=>safe(async()=>{
+          const current=await get(STORE,row.id);
+          if(!current||current.scope!==key()||current.status!=='zu-löschen')return;
+          await put(STORE,row.id,restorePendingDeletion(current));await renderQueue();
+          syncProgress('Löschvormerkung aufgehoben. Die Beobachtung bleibt auf dem Server.');
+        });
+        card.append(img,mark,undo);
+      }
       else{card.append(img,actions);}
       actions.append(use,del);$('#studentQueue').append(card);
     }
@@ -431,7 +444,7 @@
     layoutStyle.textContent='.student-heading-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.student-identity{margin:0;color:#087f9c;font-size:clamp(20px,3vw,26px);line-height:1.2}.student-team-link{display:inline-flex;align-items:center;gap:5px;padding:0;border:0;background:none;color:#087f9c;font:inherit;font-weight:850;text-decoration:none;cursor:pointer}.student-team-info-icon{font-size:.82em;line-height:1}.student-heading-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.student-status{margin:2px 0 0;min-height:1.35em}.student-queue-summary{display:grid;gap:2px;margin:6px 0;line-height:1.3}.student-queue-summary h4,.student-queue-summary p{margin:0}.student-queue-summary small{display:block}.student-team-info{width:min(440px,calc(100vw - 32px));max-width:none;padding:20px;border:0;border-radius:14px;color:#173640;box-shadow:0 12px 40px #0005}.student-team-info::backdrop{background:#00182199}.student-team-info h3{margin:0 0 14px;color:#087f9c}.student-team-info dl{display:grid;grid-template-columns:1fr;gap:4px;margin:0 0 18px}.student-team-info dt{font-weight:750}.student-team-info dd{margin:0 0 9px}.student-team-info ul{margin:0;padding-left:20px}.student-team-info form{display:flex;justify-content:flex-end}@media(max-width:520px){.student-heading-row{align-items:flex-start}.student-heading-actions{width:100%}.student-heading-actions #studentCheck{flex:1}.student-action-row>*{flex:1 1 100%}}';
     layoutStyle.textContent+='.student-queue-paging{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}.student-queue-page{min-width:100px;text-align:center;font-weight:700;color:#456871}';
     layoutStyle.textContent+='.student-load-server{display:grid;flex:1 1 220px;gap:4px;min-width:0}.student-load-server>.btn{width:100%}.student-load-progress{display:grid;gap:2px;min-width:0}.student-load-progress progress{width:100%;height:8px;accent-color:#087f9c}.student-load-progress small{font-size:12px;line-height:1.25}';
-    layoutStyle.textContent+='.student-card-deletion-pending img{filter:grayscale(1);opacity:.45}.student-card-delete-mark{position:absolute;inset:0;z-index:1;display:grid;place-items:center;padding:8px;background:#9d292977;color:#fff;text-align:center;font-size:clamp(12px,4vw,16px);font-weight:900;letter-spacing:.04em;pointer-events:none}.student-card-deletion-pending .student-card-actions{z-index:2}.student-card-action:disabled{opacity:.55;cursor:not-allowed}';
+    layoutStyle.textContent+='.student-card-deletion-pending img{filter:grayscale(1);opacity:.45}.student-card-delete-mark{position:absolute;inset:0;z-index:1;display:grid;place-items:center;padding:8px;background:#9d292977;color:#fff;text-align:center;font-size:clamp(12px,4vw,16px);font-weight:900;letter-spacing:.04em;pointer-events:none}.student-card-delete-undo{position:absolute;z-index:2;left:50%;bottom:8px;transform:translateX(-50%);max-width:calc(100% - 16px);padding:8px 10px;border:0;border-radius:20px;background:#fff;color:#8f2020;font-weight:750;white-space:nowrap;cursor:pointer;box-shadow:0 3px 10px #0005}.student-card-delete-undo:disabled,.student-card-action:disabled{opacity:.55;cursor:not-allowed}';
     document.head.append(layoutStyle);
     const magnifierStyle=document.createElement('style');
     magnifierStyle.textContent='.student-magnifier{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:#001821e8;touch-action:none;pointer-events:none}.student-magnifier-frame{position:relative;overflow:hidden;box-sizing:border-box;width:100vw;height:100vh;border:0;border-radius:0;background:#062d40}.student-magnifier-frame img{position:absolute;max-width:none;object-fit:fill;pointer-events:none;user-select:none;-webkit-user-drag:none}.student-magnifier-hint{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));margin:0;padding:8px 12px;border-radius:20px;background:#001821c9;color:#fff;text-align:center;font-weight:750}.student-compare img{cursor:zoom-in;touch-action:pan-y;user-select:none;-webkit-user-drag:none}';
