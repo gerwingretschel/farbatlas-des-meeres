@@ -81,6 +81,7 @@ test('create, idempotent retry, team separation, image and revision conflict',as
  assert.equal((await api('observation-update',{id:obsId,expectedRevision:1,taxonomy:taxon})).status,409);
  assert.equal((await api('observation-delete',{id:obsId,expectedRevision:2},t2)).status,403);
  assert.equal((await api('observation-delete',{id:obsId,expectedRevision:2})).status,200);
+ assert.equal((await api('observation-delete',{id:obsId,expectedRevision:2})).status,404);
  assert.equal((await api('observations-list')).body.observations.length,0);
 });
 test('leader scoped list and revocation; original dataset and images never changed',async()=>{

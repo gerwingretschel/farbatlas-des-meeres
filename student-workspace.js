@@ -142,7 +142,7 @@
       const card=document.createElement('article');card.className='student-card';card.classList.toggle('student-card-deletion-pending',deletionPending);
       const img=document.createElement('img');img.src=urlFor(row.blob);img.alt='Teambeobachtung';
       const actions=document.createElement('div');actions.className='student-card-actions';
-      const use=document.createElement('button');use.type='button';use.className='student-card-action student-card-edit';use.textContent='✎';use.title='Bestimmung bearbeiten';use.setAttribute('aria-label','Bestimmung bearbeiten');use.onclick=()=>{state.selected=rows.findIndex(x=>x.id===row.id);$('#studentEditId').value=row.id;$('#studentFile').value='';state.draftPhoto=row.blob;setTaxonomy(row.taxonomy);$('#studentPlace').value=row.place||'';$('#studentAuthor').value=row.author||'';$('#studentNote').value=row.description||'';setOwnPhoto(urlFor(row.blob));status('Bestimmung bearbeiten und lokal speichern.');$('#studentOwn').scrollIntoView({behavior:'smooth',block:'center'});};
+      const use=document.createElement('button');use.type='button';use.className='student-card-action student-card-edit';use.textContent='✎';use.title='Bestimmung bearbeiten';use.setAttribute('aria-label','Bestimmung bearbeiten');use.onclick=()=>{state.selected=rows.findIndex(x=>x.id===row.id);$('#studentEditId').value=row.id;$('#studentFile').value='';state.draftPhoto=row.blob;setTaxonomy(row.taxonomy);$('#studentPlace').value=row.place||'';$('#studentAuthor').value=row.author||'';$('#studentNote').value=row.description||'';setOwnPhoto(urlFor(row.blob));status('Bestimmung bearbeiten und lokal speichern.');const image=$('#studentOwn'),scrollToImage=()=>image.scrollIntoView({behavior:'smooth',block:'center'});const ready=typeof image.decode==='function'?image.decode():Promise.resolve();ready.then(scrollToImage).catch(error=>{status(`Eigenes Foto konnte nicht geladen werden: ${error.message}`,true);scrollToImage();});};
       const del=document.createElement('button');del.type='button';del.className='student-card-action student-card-delete';del.textContent='🗑';del.title='Beobachtung entfernen';del.setAttribute('aria-label','Beobachtung entfernen');del.onclick=()=>safe(async()=>{const warning=row.revision?'\n\nACHTUNG - nach einer Synchronisation wird das Bild auch vom Server endgültig gelöscht':'';if(!await window.FarbatlasDialogs.confirm(`Diese Beobachtung entfernen?${warning}`))return;
         if(row.revision){await put(STORE,row.id,{...row,status:'zu-löschen',error:''});}
         else await remove(STORE,row.id);
@@ -196,8 +196,20 @@
         const current=await get(STORE,row.id);if(!current||current.scope!==originalScope||current.status==='synchronisiert'){syncProgress(`${index+1}/${rows.length}: Eintrag bereits verarbeitet.`);continue;}
         syncProgress(`${index+1}/${rows.length}: „${label}“ wird synchronisiert …`);
         if(row.status==='zu-löschen'){
-          await request('observation-delete',{id:row.id,expectedRevision:row.revision});await remove(STORE,row.id);done++;
-          syncProgress(`${index+1}/${rows.length}: Löschung übertragen.`);
+          try{
+            await request('observation-delete',{id:row.id,expectedRevision:row.revision});
+            await remove(STORE,row.id);done++;
+            syncProgress(`${index+1}/${rows.length}: Löschung übertragen.`);
+          }catch(error){
+            if(error.status===404){
+              await remove(STORE,row.id);done++;
+              syncProgress(`${index+1}/${rows.length}: Bereits nicht mehr auf dem Server vorhanden; lokale Löschvormerkung entfernt.`);
+              continue;
+            }
+            failed++;await put(STORE,row.id,{...row,status:'zu-löschen',error:error.message});
+            syncProgress(`${index+1}/${rows.length}: Löschung fehlgeschlagen: ${error.message}`,true);
+            if(error.status===401||error.status===403)break;
+          }
           continue;
         }
         try {

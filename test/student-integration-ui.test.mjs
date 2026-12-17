@@ -129,7 +129,7 @@ test('Team observation previews are square image-only tiles with icon actions an
  assert.match(queue,/img\.alt='Teambeobachtung'/);
  assert.match(queue,/student-card-edit/);
  assert.match(queue,/student-card-delete/);
- assert.match(queue,/studentOwn'\)\.scrollIntoView\(\{behavior:'smooth',block:'center'\}\)/);
+ assert.match(queue,/const ready=typeof image\.decode==='function'\?image\.decode\(\):Promise\.resolve\(\);ready\.then\(scrollToImage\)\.catch\(error=>\{status\(`Eigenes Foto konnte nicht geladen werden: \$\{error\.message\}`,true\);scrollToImage\(\);\}\)/);
  assert.doesNotMatch(queue,/info\.innerHTML|textContent='Bestimmung bearbeiten'|textContent='Entfernen'/);
  assert.match(src,/#studentQueue\{display:grid;grid-template-columns:repeat\(auto-fill,minmax\(110px,1fr\)\)/);
  assert.match(src,/\.student-card\{position:relative;overflow:hidden;aspect-ratio:1/);
@@ -145,6 +145,13 @@ test('Deleting a synced team observation warns that the server image will be per
  assert.match(queue,/mark\.textContent='LÖSCHUNG VORGEMERKT'/);
  assert.match(queue,/if\(deletionPending\)\{use\.disabled=del\.disabled=true/);
  assert.match(src,/\.student-card-deletion-pending img\{filter:grayscale\(1\);opacity:\.45\}/);
+});
+test('A missing server observation does not stop synchronization and its pending delete is cleared',()=>{
+ const sync=src.slice(src.indexOf('async function synchronize()'),src.indexOf('function referenceRecord('));
+ const deletion=sync.slice(sync.indexOf("if(row.status==='zu-löschen')"),sync.indexOf('const result=row.revision'));
+ assert.match(deletion,/catch\(error\)\{[\s\S]*?if\(error\.status===404\)\{[\s\S]*?await remove\(STORE,row\.id\);done\+\+;[\s\S]*?continue;/);
+ assert.match(deletion,/failed\+\+;await put\(STORE,row\.id,\{\.\.\.row,status:'zu-löschen',error:error\.message\}\)/);
+ assert.match(deletion,/if\(error\.status===401\|\|error\.status===403\)break/);
 });
 test('Team observation gallery renders at most six previews per page and clamps the active page',()=>{
  const start=src.indexOf('function paginateQueue('),end=src.indexOf('function clearFields(',start);
