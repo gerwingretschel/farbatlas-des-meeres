@@ -24,6 +24,7 @@ function render(record) {
     title: (value) => String(value || 'Nicht angegeben'),
     sci: (item) => [item.genus, item.species].filter(Boolean).join(' '),
     fmt: () => '',
+    setupAtlasMagnifier: () => {},
     $: (selector) => elements[selector] || null,
   };
   vm.createContext(sandbox);
@@ -57,4 +58,15 @@ test('large photo title escapes names before inserting them into markup', () => 
 
   assert.match(markup, /&lt;script&gt;Fehler&lt;\/script&gt; - <i>Genus species<\/i>/);
   assert.doesNotMatch(markup, /<script>/);
+});
+
+test('large photo views use the same press-and-hold fullscreen magnifier behavior', () => {
+  assert.match(index, /function setupAtlasMagnifier\(\)/);
+  assert.match(index, /id='atlasMagnifier'/);
+  assert.match(index, /source\.onpointerdown=event/);
+  assert.match(index, /document\.addEventListener\('pointermove'/);
+  assert.match(index, /document\.addEventListener\('pointerup',close,true\)/);
+  assert.match(index, /document\.addEventListener\('pointercancel',close,true\)/);
+  assert.match(index, /magnifiedWidth=width\*scale\*2/);
+  assert.match(index, /\.gallery-stage img\.full\{cursor:zoom-in/);
 });

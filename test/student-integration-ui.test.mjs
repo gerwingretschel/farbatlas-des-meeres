@@ -72,7 +72,7 @@ test('Fullscreen press-and-hold magnifier supports both photos with a magnifying
  assert.doesNotMatch(src,/student-magnifier-indicator/);
 });
 test('Reference and own student photos block context-menu copy/download and native dragging',()=>{
- assert.match(src,/const protectedPhotoSelector='#content \.photo img,#modalContent \.gallery-stage img\.full,#learnContent \.learn img,#studentOwn,\.student-card img,#studentReference,#studentMagnifier img'/);
+ assert.match(src,/const protectedPhotoSelector='#content \.photo img,#modalContent \.gallery-stage img\.full,#learnContent \.learn img,#studentOwn,\.student-card img,#studentReference,#studentMagnifier img,#atlasMagnifier img'/);
  assert.match(src,/\['contextmenu','dragstart'\]\.forEach/);
  assert.match(src,/event\.target\?\.closest\?\.\(protectedPhotoSelector\)\)event\.preventDefault\(\)/);
  assert.match(index,/#studentOwn,\.student-card img,#studentReference,#studentMagnifier img\{-webkit-user-drag:none;-webkit-touch-callout:none;user-select:none\}/);

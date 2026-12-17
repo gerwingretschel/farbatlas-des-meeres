@@ -5,7 +5,7 @@
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const token=()=>sessionStorage.getItem('farbatlasStudentTeamV1')||'';
   const state={identity:null,items:[],references:[],selected:-1,busy:false,referenceCacheBusy:false,urls:new Set(),scope:'',referenceIndex:0,currentReference:null,referenceLoadId:0,referenceObjectUrl:'',draftPhoto:null};
-  const protectedPhotoSelector='#content .photo img,#modalContent .gallery-stage img.full,#learnContent .learn img,#studentOwn,.student-card img,#studentReference,#studentMagnifier img';
+  const protectedPhotoSelector='#content .photo img,#modalContent .gallery-stage img.full,#learnContent .learn img,#studentOwn,.student-card img,#studentReference,#studentMagnifier img,#atlasMagnifier img';
   ['contextmenu','dragstart'].forEach(type=>document.addEventListener(type,event=>{
     if(event.target?.closest?.(protectedPhotoSelector))event.preventDefault();
   },true));
