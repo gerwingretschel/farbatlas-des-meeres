@@ -111,7 +111,8 @@ test('Kursleiterprüfung zeigt sechs Fotokacheln mit Status, Paging und Bearbeit
   const {map,doc}=setupDom();
   const rows=Array.from({length:8},(_,index)=>{
     const item={...structuredClone(original),id:`a12b1234-1234-4123-8123-123456789ab${index}`,
-      teamName:`Team ${index+1}`,revision:index+1,taxonomy:{level:'gruppe',group:'Fische',de:`Fisch ${index+1}`}};
+      teamName:`Team ${index+1}`,revision:index+1,taxonomy:{level:'gruppe',group:'Fische',de:`Fisch ${index+1}`,
+        confidence:['unsicher','wahrscheinlich','sicher'][index%3]}};
     if(index===0)item.review={status:'freigegeben',taxonomy:item.taxonomy,history:[]};
     return publicReviewItem(item);
   });
@@ -132,6 +133,16 @@ test('Kursleiterprüfung zeigt sechs Fotokacheln mit Status, Paging und Bearbeit
   assert.equal(map.get('#reviewList').children[0].className,'review-observation-card');
   assert.equal(map.get('#reviewList').children[0].children[1].textContent,'F');
   assert.equal(map.get('#reviewList').children[1].children[1].textContent,'R2');
+  const unsure=map.get('#reviewList').children[0].children[2];
+  const probable=map.get('#reviewList').children[1].children[2];
+  const certain=map.get('#reviewList').children[2].children[2];
+  assert.equal(unsure.getAttribute('aria-label'),'Sicherheit: unsicher');
+  assert.equal(unsure.children[0].className,'review-certainty-dot');
+  assert.equal(unsure.children[1].className,'review-certainty-dot');
+  assert.equal(probable.children[0].className,'review-certainty-dot');
+  assert.equal(probable.children[1].className,'review-certainty-dot filled');
+  assert.equal(certain.children[0].className,'review-certainty-dot filled');
+  assert.equal(certain.children[1].className,'review-certainty-dot filled');
   assert.equal(map.get('#reviewPrev').disabled,true);
   assert.equal(map.get('#reviewNext').disabled,false);
   assert.equal(map.get('#reviewPageInfo').textContent,'Seite 1 von 2');
