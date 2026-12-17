@@ -83,6 +83,11 @@ test('create, idempotent retry, team separation, image and revision conflict',as
  assert.equal((await api('observation-delete',{id:obsId,expectedRevision:2})).status,200);
  assert.equal((await api('observation-delete',{id:obsId,expectedRevision:2})).status,404);
  assert.equal((await api('observations-list')).body.observations.length,0);
+ const groupId=crypto.randomUUID();
+ assert.equal((await api('observation-create',{id:groupId,photo:photo(),taxonomy:{level:'gruppe',group:'Fische',de:'Rotmaulgrundel'}})).status,201);
+ const savedGroupObservation=(await api('observations-list')).body.observations.find(item=>item.id===groupId);
+ assert.equal(savedGroupObservation.taxonomy.group,'Fische');
+ assert.equal(savedGroupObservation.taxonomy.de,'Rotmaulgrundel');
 });
 test('leader scoped list and revocation; original dataset and images never changed',async()=>{
  assert.equal((await api('observations-list',{excursionId:exc},teacher)).status,200);

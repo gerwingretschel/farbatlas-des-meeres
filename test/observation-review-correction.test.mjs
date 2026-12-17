@@ -31,9 +31,10 @@ test('deutscher Name bleibt nach Korrektur, API-Serialisierung, Neuabruf und Fre
   assert.equal(withdrawn.review.taxonomy.de,'Koralle');
   assert.equal(withdrawn.review.history.length,3);
 });
-test('Schüler-Taxonomie bleibt unverändert, Prüfkorrektur validiert Namen',()=>{
-  assert.equal(cleanTaxonomy(edited).de,''); // Studentensemantik unverändert.
+test('Schüler- und Prüfungstaxonomie validieren Namen bei grober Bestimmung',()=>{
+  assert.equal(cleanTaxonomy(edited).de,'Koralle');
   assert.equal(cleanReviewTaxonomy(edited).de,'Koralle');
+  assert.equal(publicReviewItem({...original,taxonomy:cleanTaxonomy(edited)}).original.taxonomy.de,'Koralle');
   assert.equal(cleanReviewTaxonomy({...edited,level:'unbestimmt'}).de,'');
   assert.throws(()=>cleanReviewTaxonomy({...edited,de:'<script>'}));
   assert.throws(()=>cleanReviewTaxonomy({...edited,de:'x'.repeat(101)}));

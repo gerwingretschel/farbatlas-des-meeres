@@ -1,17 +1,8 @@
 import { ExcursionError } from './excursion-utils.mjs';
 import { cleanTaxonomy, cleanObservationMetadata, cleanDescription } from './student-observation-utils.mjs';
-// Nur Prüfkorrekturen: Anzeigenamen dürfen auch bei Gruppe/Familie/Gattung
-// erhalten bleiben. Die bestehende Taxonomievalidierung prüft ALLE Eingabefelder
-// bereits auf Länge, Steuerzeichen und HTML-Zeichen, verwirft sie jedoch bei
-// den gröberen Bestimmungsstufen. Schüler-Eingaben bleiben unverändert.
+// Prüfkorrekturen verwenden dieselbe Validierung und behalten optionale Namen bei grober Bestimmung.
 export function cleanReviewTaxonomy(data) {
-  const validated = cleanTaxonomy(data);
-  if (validated.level === 'unbestimmt') return validated;
-  return {
-    ...validated,
-    de: String(data.de ?? '').trim().normalize('NFC'),
-    en: String(data.en ?? '').trim().normalize('NFC')
-  };
+  return cleanTaxonomy(data);
 }
 export function revisionMatches(item, expected) {
   if (!Number.isInteger(expected) || expected < 1 || item.revision !== expected) {
