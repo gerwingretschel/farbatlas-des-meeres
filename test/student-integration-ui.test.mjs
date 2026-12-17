@@ -68,11 +68,11 @@ test('Press-and-hold magnifier supports own and reference photos and tracks poin
  assert.match(src,/magnifierImage\.style\.width=`\$\{frameWidth\*2\}px`/);
  assert.match(src,/magnifierImage\.style\.height=`\$\{frameHeight\*2\}px`/);
 });
-test('Reference dataset photos block context-menu copy/download and native dragging',()=>{
- assert.match(src,/const referencePhotoSelector='#content \.photo img,#modalContent \.gallery-stage img\.full,#learnContent \.learn img,#studentReference,#studentMagnifier img\.reference-dataset-photo'/);
+test('Reference and own student photos block context-menu copy/download and native dragging',()=>{
+ assert.match(src,/const protectedPhotoSelector='#content \.photo img,#modalContent \.gallery-stage img\.full,#learnContent \.learn img,#studentOwn,\.student-card img,#studentReference,#studentMagnifier img'/);
  assert.match(src,/\['contextmenu','dragstart'\]\.forEach/);
- assert.match(src,/event\.target\?\.closest\?\.\(referencePhotoSelector\)\)event\.preventDefault\(\)/);
- assert.match(index,/-webkit-touch-callout:none/);
+ assert.match(src,/event\.target\?\.closest\?\.\(protectedPhotoSelector\)\)event\.preventDefault\(\)/);
+ assert.match(index,/#studentOwn,\.student-card img,#studentReference,#studentMagnifier img\{-webkit-user-drag:none;-webkit-touch-callout:none;user-select:none\}/);
  const handlers=context().handlers;
  for(const type of ['contextmenu','dragstart']){
   let prevented=false;

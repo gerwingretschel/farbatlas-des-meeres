@@ -5,9 +5,9 @@
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const token=()=>sessionStorage.getItem('farbatlasStudentTeamV1')||'';
   const state={identity:null,items:[],references:[],selected:-1,busy:false,referenceCacheBusy:false,urls:new Set(),scope:'',referenceIndex:0,currentReference:null,referenceLoadId:0,referenceObjectUrl:'',draftPhoto:null};
-  const referencePhotoSelector='#content .photo img,#modalContent .gallery-stage img.full,#learnContent .learn img,#studentReference,#studentMagnifier img.reference-dataset-photo';
+  const protectedPhotoSelector='#content .photo img,#modalContent .gallery-stage img.full,#learnContent .learn img,#studentOwn,.student-card img,#studentReference,#studentMagnifier img';
   ['contextmenu','dragstart'].forEach(type=>document.addEventListener(type,event=>{
-    if(event.target?.closest?.(referencePhotoSelector))event.preventDefault();
+    if(event.target?.closest?.(protectedPhotoSelector))event.preventDefault();
   },true));
   const key=()=>state.scope;
   const id=()=>crypto.randomUUID();
@@ -349,7 +349,6 @@
       const frameWidth=Math.max(1,width*scale),frameHeight=Math.max(1,height*scale);
       magnifierFrame.style.width=`${frameWidth}px`;magnifierFrame.style.height=`${frameHeight}px`;
       const sourceUrl=magnifiedSource.currentSrc||magnifiedSource.src;
-      magnifierImage.classList.toggle('reference-dataset-photo',magnifiedSource.id==='studentReference');
       if(magnifierImage.dataset.source!==sourceUrl){magnifierImage.dataset.source=sourceUrl;magnifierImage.src=sourceUrl;magnifierImage.alt=magnifiedSource.alt||'Vergrößertes Foto';}
       magnifierImage.style.width=`${frameWidth*2}px`;magnifierImage.style.height=`${frameHeight*2}px`;
       magnifierImage.style.left=`${frameWidth*(.5-2*clamp(xRatio,.25,.75))}px`;
