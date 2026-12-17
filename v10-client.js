@@ -1250,7 +1250,7 @@
     </section>`);
     const accessStack = q('.access-stack');
     const speedPanel = q('#farbatlasSpeedPanel');
-    if (accessStack && speedPanel) accessStack.append(speedPanel);
+    if (accessStack && speedPanel) accessStack.insertAdjacentElement('afterend', speedPanel);
     q('#dataSaverCheckbox').onchange = (event) => {
       dataSaver = Boolean(event.target.checked);
       localStorage.setItem(DATA_SAVER_KEY, dataSaver ? '1' : '0');

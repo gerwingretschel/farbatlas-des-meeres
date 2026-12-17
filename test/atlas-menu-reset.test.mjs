@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const script = fs.readFileSync(new URL('../atlas-menu-reset.js', import.meta.url), 'utf8');
+const v10Client = fs.readFileSync(new URL('../v10-client.js', import.meta.url), 'utf8');
 
 class MockClassList {
   constructor(...classes) {
@@ -79,4 +80,9 @@ test('returning to the Atlas view closes any open menus', () => {
   atlas.classList.classes.delete('hidden');
   observers[0].callback();
   assert.ok(panels[0].classList.contains('hidden'));
+});
+
+test('data saver panel sits after the menu stack and stays outside menu reset behavior', () => {
+  assert.match(v10Client, /accessStack\.insertAdjacentElement\('afterend', speedPanel\)/);
+  assert.match(script, /querySelectorAll\('\.access-stack section:not\(\.hidden\)'\)/);
 });
