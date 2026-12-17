@@ -18,7 +18,7 @@ test('Student workspace has no side effects before DOM initializes',()=>{
 });
 test('Unattended student workspace offers a shortcut to team sign-in',()=>{
  assert.match(src,/loginShortcut\.textContent='Team anmelden'/);
- assert.match(src,/insertAdjacentElement\('afterend',loginShortcut\)/);
+ assert.match(src,/panel\.querySelector\('#studentLoginActions'\)\.append\(loginShortcut\)/);
  assert.match(src,/if\(excPanel\.classList\.contains\('hidden'\)\)excToggle\.click\(\)/);
  assert.match(src,/join\.scrollIntoView\(\{behavior:'smooth',block:'start'\}\)/);
  assert.match(src,/farbatlas:student-team-session/);
@@ -122,6 +122,20 @@ test('Team observation previews are square image-only tiles with icon actions an
  assert.match(src,/\.student-card\{position:relative;overflow:hidden;aspect-ratio:1/);
  assert.match(src,/\.student-card img\{display:block;width:100%;height:100%;object-fit:cover\}/);
  assert.match(src,/Auf diesem Gerät gespeicherte Bestimmungen/);
+});
+test('Student workspace shows colored excursion/team identity, team details and compact server actions',()=>{
+ const markup=src.match(/panel\.innerHTML=`([\s\S]*?)`;/)?.[1];
+ assert.ok(markup);
+ assert.match(markup,/class="student-heading-row"><h3 id="studentIdentity"/);
+ assert.match(markup,/id="studentCheck">Teamzugang prüfen/);
+ assert.ok(markup.indexOf('id="studentStatus"')>markup.indexOf('id="studentIdentity"'));
+ assert.match(markup,/id="studentTeamInfo" class="student-team-info"/);
+ assert.match(markup,/id="studentTeamMembers"/);
+ assert.match(src,/teamLink\.textContent=identity\.team\.name/);
+ assert.match(src,/request\('observations-list'\)/);
+ assert.match(markup,/id="studentSync"[\s\S]*?id="studentLoadMy"[^>]*>Teambeobachtungen vom Server laden/);
+ assert.ok(markup.indexOf('id="studentLoadMy"')<markup.indexOf('class="student-queue-summary"'));
+ assert.match(src,/\.student-queue-summary\{display:grid;gap:2px;line-height:1\.3\}/);
 });
 test('Fundort and Beschreiber are saved, editable and sent with observations',()=>{
  assert.match(src,/id="studentPlace"/);

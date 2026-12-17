@@ -61,7 +61,9 @@ test('create and join: admin can manage; student PIN not leaked and reference at
  assert.equal(info.body.teamName,'Krabben');
  const signed=await api('excursion-team-login',{excursionId,teamId,pin:added.body.pin});
  assert.equal(signed.status,200);
- assert.equal((await api('excursion-team-session',{},signed.body.token)).status,200);
+ const teamSession=await api('excursion-team-session',{},signed.body.token);
+ assert.equal(teamSession.status,200);
+ assert.deepEqual(teamSession.body.team.members,[{name:'Mia K.'}]);
  const reset=await api('excursion-team-reset-pin',{excursionId,teamId},admin);
  assert.equal(reset.status,200);
  assert.equal((await api('excursion-team-session',{},signed.body.token)).status,401);

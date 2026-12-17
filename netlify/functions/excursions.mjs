@@ -117,7 +117,8 @@ export default async req => {
       const entry = await getExcursion(store, claims.excursionId);
       const team = entry.data.teams.find(t => t.id === claims.teamId);
       if (!team || !team.members.length || team.tokenVersion !== claims.tokenVersion) throw new ExcursionError('Team-Zugang nicht mehr gültig.', 401);
-      return respond({ team: { id: team.id, name: team.name }, excursion: { id: entry.data.id, title: entry.data.title }, status: 'bereit' });
+      return respond({ team: { id: team.id, name: team.name, members: team.members.map(member => ({ name: memberName(member) })) },
+        excursion: { id: entry.data.id, title: entry.data.title }, status: 'bereit' });
     }
     if (body.action === 'excursion-list') {
       const actor = await leader(req);

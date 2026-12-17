@@ -29,6 +29,37 @@
   const all=store=>transact(store,'readonly',o=>o.getAll());
   const status=(s,error=false)=>{const el=$('#studentStatus');if(el){el.textContent=s;el.style.color=error?'#9d2929':'#145e48';}};
   const syncProgress=(s,error=false)=>{const el=$('#studentSyncProgress');if(el){el.textContent=s;el.style.color=error?'#9d2929':'#145e48';}status(s,error);};
+  function memberDisplayName(member){
+    if(typeof member?.name==='string')return member.name;
+    const initial=String(member?.lastInitial||''),suffix=initial&&/^\p{L}$/u.test(initial)?`${initial}.`:initial;
+    return [member?.firstName,suffix].filter(Boolean).join(' ');
+  }
+  function renderTeamIdentity(identity){
+    const heading=$('#studentIdentity');
+    heading.replaceChildren(document.createTextNode(`${identity.excursion.title} · `));
+    const teamLink=document.createElement('button');teamLink.type='button';teamLink.className='student-team-link';
+    teamLink.textContent=identity.team.name;teamLink.setAttribute('aria-haspopup','dialog');teamLink.setAttribute('aria-label',`Informationen zu Team ${identity.team.name}`);
+    teamLink.onclick=()=>safe(showTeamInfo);
+    heading.append(teamLink);
+  }
+  async function showTeamInfo(){
+    const identity=state.identity;if(!identity)return;
+    const dialog=$('#studentTeamInfo'),memberList=$('#studentTeamMembers');
+    $('#studentTeamName').textContent=identity.team.name;
+    memberList.replaceChildren();
+    const members=identity.team.members||[];
+    for(const member of members){const item=document.createElement('li');item.textContent=memberDisplayName(member);memberList.append(item);}
+    if(!members.length){const item=document.createElement('li');item.textContent='Mitgliedsnamen sind offline nicht verfügbar.';memberList.append(item);}
+    $('#studentTeamObservationCount').textContent='Wird geladen …';
+    dialog.showModal();
+    try{
+      const result=await request('observations-list');
+      $('#studentTeamObservationCount').textContent=String(result.observations.length);
+    }catch(error){
+      $('#studentTeamObservationCount').textContent='Derzeit nicht verfügbar';
+      status(`Serverzahl konnte nicht geladen werden: ${error.message}`,true);
+    }
+  }
   function revokeUrls(){for(const url of state.urls)URL.revokeObjectURL(url);state.urls.clear();}
   function urlFor(blob){const url=URL.createObjectURL(blob);state.urls.add(url);return url;}
   async function request(action,data={},bearer=token()) {
@@ -106,7 +137,7 @@
     if(state.scope!==scope){state.scope=scope;state.identity=r;state.references=await get(REF,scope)||[];renderReferences();await renderQueue();}
     const pendingSession=JSON.parse(sessionStorage.getItem(SESSION)||'null');
     if(pendingSession?.scope===scope && pendingSession?.token!==token())status('Team-Sitzung wurde gewechselt. Lokale Teamdaten sind an dieses Gerät gebunden.');
-    state.identity=r;sessionStorage.setItem(SESSION,JSON.stringify({token:token(),scope,excursion:r.excursion,team:r.team}));$('#studentIdentity').textContent=`${r.excursion.title} · Team ${r.team.name}`;
+    state.identity=r;sessionStorage.setItem(SESSION,JSON.stringify({token:token(),scope,excursion:r.excursion,team:r.team}));renderTeamIdentity(r);
     status(navigator.onLine?'Teamzugang geprüft.':'Offline: nur lokale Beobachtungen nutzbar.');
   }
   async function save(){
@@ -302,7 +333,8 @@
     if($('#studentToggle')||!$('.access-stack'))return;
     const button=document.createElement('button');button.id='studentToggle';button.className='access-toggle';button.style.background='#176b55';button.textContent='🔬 Schülerarbeitsplatz';
     const panel=document.createElement('section');panel.id='studentPanel';panel.className='access-panel hidden';
-    panel.innerHTML=`<div class="access-card student-workspace"><h3>Schülerarbeitsplatz</h3><p id="studentIdentity">Bitte als Schülerteam anmelden.</p><button class="btn" id="studentCheck">Teamzugang prüfen</button><div id="studentStatus" role="status" aria-live="polite"></div>
+    panel.innerHTML=`<div class="access-card student-workspace"><div class="student-heading-row"><h3 id="studentIdentity" class="student-identity">Bitte als Schülerteam anmelden.</h3><div class="student-heading-actions"><button class="btn" id="studentCheck">Teamzugang prüfen</button><span id="studentLoginActions"></span></div></div><p id="studentStatus" class="student-status" role="status" aria-live="polite"></p>
+      <dialog id="studentTeamInfo" class="student-team-info" aria-labelledby="studentTeamInfoTitle"><h3 id="studentTeamInfoTitle">Teaminfo</h3><dl><dt>Team</dt><dd id="studentTeamName"></dd><dt>Mitglieder</dt><dd><ul id="studentTeamMembers"></ul></dd><dt>Am Server hochgeladene Bestimmungen</dt><dd id="studentTeamObservationCount"></dd></dl><form method="dialog"><button class="btn primary">Schließen</button></form></dialog>
       <h4>Eigenes Foto &amp; Beobachtung</h4><input id="studentEditId" type="hidden"><label>Foto aufnehmen oder auswählen <input id="studentFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
       <div class="student-compare"><figure><img id="studentOwn" alt="Eigenes Foto"><figcaption>Eigenes Foto</figcaption></figure>
         <div id="studentReferenceCarousel" class="student-reference-carousel" tabindex="0" aria-label="Referenzbilder durchblättern" hidden>
@@ -319,8 +351,11 @@
         <small id="studentRefCount">Noch keine Referenzen vorbereitet</small>
       </div>
       <div class="student-fields"><label>Stufe <select id="studentLevel"><option value="unbestimmt">Unbestimmt</option><option value="gruppe">Gruppe</option><option value="familie">Familie</option><option value="gattung">Gattung</option><option value="art">Art</option></select></label><label>Gruppe <input id="studentGroup" maxlength="100"></label><label>Familie <input id="studentFamily" maxlength="100"></label><label>Gattung <input id="studentGenus" maxlength="100"></label><label>Art <input id="studentSpecies" maxlength="100"></label><label>Deutscher Name <input id="studentDe" maxlength="100"></label><label>Englischer Name <input id="studentEn" maxlength="100"></label><label>Fundort <input id="studentPlace" maxlength="100"></label><label>Beschreiber <input id="studentAuthor" maxlength="100"></label><label>Sicherheit <select id="studentConfidence"><option value="unsicher">Unsicher</option><option value="wahrscheinlich">Wahrscheinlich</option><option value="sicher">Sicher</option></select></label></div><label>Beobachtungsnotiz <textarea id="studentNote" maxlength="500" rows="2"></textarea></label>
-      <div class="student-row"><button id="studentSave" class="btn primary">Lokal speichern</button><button id="studentSync" class="btn good">Ausstehende Uploads synchronisieren</button></div><p id="studentSyncProgress" role="status" aria-live="polite"></p><h4>Auf diesem Gerät gespeicherte Bestimmungen</h4><p id="studentPending"></p><p><small>Nur komprimierte Unterrichtsbilder (max. 400 KB). Daten verbleiben bis zur erfolgreichen Synchronisierung auf diesem Gerät. Vor Gerätewechsel synchronisieren. Referenzatlas wird niemals überschrieben.</small></p><button id="studentLoadMy" class="btn">Meine Teambeobachtungen vom Server laden</button><div id="studentQueue"></div></div>`;
+      <div class="student-row student-action-row"><button id="studentSave" class="btn primary">Lokal speichern</button><button id="studentSync" class="btn good">Ausstehende Uploads synchronisieren</button><button id="studentLoadMy" class="btn">Teambeobachtungen vom Server laden</button></div><div class="student-queue-summary"><h4>Auf diesem Gerät gespeicherte Bestimmungen</h4><p id="studentPending"></p><p id="studentSyncProgress" role="status" aria-live="polite"></p><small>Nur komprimierte Unterrichtsbilder (max. 400 KB). Daten verbleiben bis zur erfolgreichen Synchronisierung auf diesem Gerät. Vor Gerätewechsel synchronisieren. Referenzatlas wird niemals überschrieben.</small></div><div id="studentQueue"></div></div>`;
     const style=document.createElement('style');style.textContent='.student-workspace{display:grid;gap:10px;min-width:0;max-width:100%}.student-workspace label{display:grid;gap:4px}.student-workspace input,.student-workspace textarea,.student-workspace select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:9px;border:1px solid #a4ced2;border-radius:8px}.student-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0;max-width:100%}.student-compare figure{margin:0;min-width:0}.student-compare img{width:100%;min-width:0;height:220px;object-fit:contain;background:#e4f0f2}.student-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0;max-width:100%}.student-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;min-width:0;max-width:100%}#studentQueue{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}.student-card{position:relative;overflow:hidden;aspect-ratio:1;border:1px solid #a4ced2;border-radius:10px;margin:0;background:#e4f0f2}.student-card img{display:block;width:100%;height:100%;object-fit:cover}.student-card-actions{position:absolute;right:5px;bottom:5px;display:flex;gap:5px}.student-card-action{display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;color:#fff;font-size:19px;line-height:1;cursor:pointer;box-shadow:0 3px 10px #0005}.student-card-edit{background:#f3b33d;color:#302000}.student-card-delete{background:#c44545}.student-row>*{box-sizing:border-box;min-width:0;max-width:100%}.student-row select{flex:1 1 100%;width:100%}.student-row button{white-space:normal;overflow-wrap:anywhere}.student-reference-tools{display:grid;gap:8px;min-width:0;max-width:100%}.student-reference-carousel{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;gap:8px;align-items:center;min-width:0;max-width:100%;touch-action:pan-y}.student-reference-carousel figure{min-width:0;margin:0;text-align:center}.student-reference-carousel img{width:100%;height:auto;max-height:min(45vh,360px);min-height:0;object-fit:contain;border-radius:8px}.student-reference-carousel figcaption{font-weight:650;overflow-wrap:anywhere}.student-reference-carousel small{display:block;color:#56727a}.student-reference-carousel button{min-width:42px;min-height:44px}.student-reference-empty{grid-column:1/-1;text-align:center;padding:12px;color:#56727a}@media(max-width:520px){.student-compare,.student-fields{grid-template-columns:minmax(0,1fr)}}';style.textContent+='.student-compare>figure img{height:min(45vh,360px);min-height:180px}@media(max-width:520px) and (orientation:landscape){.student-compare{grid-template-columns:repeat(2,minmax(0,1fr))}}';document.head.append(style);
+    const layoutStyle=document.createElement('style');
+    layoutStyle.textContent='.student-heading-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.student-identity{margin:0;color:#087f9c;font-size:clamp(20px,3vw,26px);line-height:1.2}.student-team-link{padding:0;border:0;background:none;color:#087f9c;font:inherit;font-weight:850;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.student-heading-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.student-status{margin:2px 0 0;min-height:1.35em}.student-queue-summary{display:grid;gap:2px;line-height:1.3}.student-queue-summary h4,.student-queue-summary p{margin:0}.student-queue-summary small{display:block}.student-team-info{width:min(440px,calc(100vw - 32px));max-width:none;padding:20px;border:0;border-radius:14px;color:#173640;box-shadow:0 12px 40px #0005}.student-team-info::backdrop{background:#00182199}.student-team-info h3{margin:0 0 14px;color:#087f9c}.student-team-info dl{display:grid;grid-template-columns:1fr;gap:4px;margin:0 0 18px}.student-team-info dt{font-weight:750}.student-team-info dd{margin:0 0 9px}.student-team-info ul{margin:0;padding-left:20px}.student-team-info form{display:flex;justify-content:flex-end}@media(max-width:520px){.student-heading-row{align-items:flex-start}.student-heading-actions{width:100%}.student-heading-actions #studentCheck{flex:1}.student-action-row>*{flex:1 1 100%}}';
+    document.head.append(layoutStyle);
     const magnifierStyle=document.createElement('style');
     magnifierStyle.textContent='.student-magnifier{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:#001821e8;touch-action:none;pointer-events:none}.student-magnifier-frame{position:relative;overflow:hidden;box-sizing:border-box;width:100vw;height:100vh;border:0;border-radius:0;background:#062d40}.student-magnifier-frame img{position:absolute;max-width:none;object-fit:fill;pointer-events:none;user-select:none;-webkit-user-drag:none}.student-magnifier-hint{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));margin:0;padding:8px 12px;border-radius:20px;background:#001821c9;color:#fff;text-align:center;font-weight:750}.student-compare img{cursor:zoom-in;touch-action:none;user-select:none;-webkit-user-drag:none}';
     document.head.append(magnifierStyle);
@@ -378,7 +413,7 @@
     loginShortcut.style.cssText='justify-self:start;padding:6px 10px;font-size:14px';
     loginShortcut.textContent='Team anmelden';
     loginShortcut.setAttribute('aria-label','Zur Team-Anmeldung');
-    panel.querySelector('#studentIdentity').insertAdjacentElement('afterend',loginShortcut);
+    panel.querySelector('#studentLoginActions').append(loginShortcut);
     loginShortcut.onclick=()=>{
       const excPanel=$('#excPanel'),excToggle=$('#excToggle');
       if(!excPanel||!excToggle){status('Die Team-Anmeldung ist derzeit nicht verfügbar.',true);return;}
@@ -416,7 +451,7 @@
     // Die Offline-Identität gilt nur für exakt dasselbe Teamtoken im selben Browser-Tab.
     try { const cached=JSON.parse(sessionStorage.getItem(SESSION)||'null');if(cached?.token && cached.token===token() && /^[A-Za-z0-9_-]{12}:[A-Za-z0-9_-]{12}$/.test(cached.scope)){
       state.scope=cached.scope;state.identity={excursion:cached.excursion,team:cached.team};
-      $('#studentIdentity').textContent=`Offline-Arbeitsbereich: ${cached.excursion.title} · ${cached.team.name}`;
+      renderTeamIdentity(state.identity);
       $('#studentLoginShortcut').classList.add('hidden');
       safe(async()=>{state.references=await get(REF,key())||[];renderReferences();await renderQueue();status('Offline-Arbeit bereit; Synchronisation erfordert eine gültige Online-Sitzung.');});
     }}catch{}
