@@ -150,6 +150,18 @@ test('Team observation gallery renders at most six previews per page and clamps 
  assert.match(src,/paging\.classList\.toggle\('hidden',page\.pageCount<=1\)/);
  assert.match(src,/id="studentQueuePaging" class="student-queue-paging hidden"/);
 });
+test('Loading server observations reports per-item progress directly below its button',()=>{
+ const markup=src.match(/panel\.innerHTML=`([\s\S]*?)`;/)?.[1];
+ const loader=src.slice(src.indexOf('async function loadMyObservations()'),src.indexOf('function copyReferenceTaxonomy()'));
+ assert.ok(markup);
+ assert.match(markup,/id="studentLoadMy"[^>]*>Teambeobachtungen vom Server laden<\/button><div class="student-load-progress"><progress id="studentLoadMyProgressBar"[^>]*>/);
+ assert.match(markup,/id="studentLoadMyProgress" role="status" aria-live="polite"/);
+ assert.match(loader,/button\.disabled=true/);
+ assert.match(loader,/progress\.textContent=`Bild \$\{index\+1\} von \$\{total\} wird geladen/);
+ assert.match(loader,/progressBar\.value=index\+1/);
+ assert.match(loader,/catch\(error\)\{[\s\S]*?Laden fehlgeschlagen: \$\{error\.message\}[\s\S]*?throw error/);
+ assert.match(loader,/finally\{[\s\S]*?button\.disabled=false/);
+});
 test('Student workspace shows colored excursion/team identity, team details and compact server actions',()=>{
  const markup=src.match(/panel\.innerHTML=`([\s\S]*?)`;/)?.[1];
  assert.ok(markup);
