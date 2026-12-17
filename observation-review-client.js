@@ -6,7 +6,7 @@
   const leaderToken = () => sessionStorage.getItem('farbatlasAdminTokenV09') || sessionStorage.getItem('farbatlasCourseTokenV1') || '';
   const studentToken = () => sessionStorage.getItem('farbatlasStudentTeamV1') || '';
   const taxFields = ['group','family','genus','species','de','en'];
-  const state = { excursions: [], selected:'', observations:[], selectedItem:null, shared:[], selectedShared:'', photos:new Map() };
+  const state = { excursions: [], selected:'', observations:[], selectedItem:null, shared:[], selectedShared:'', photos:new Map(), photoTiles:new Map() };
   async function api(path, action, token, data={}) {
     if(!token)throw new Error('Bitte zuerst anmelden.');
     const response=await fetch(path,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({action,...data})});
@@ -36,14 +36,14 @@
     sharedPanel.innerHTML=`<div class="access-card review-workspace"><h3>Gemeinsame Teambeobachtungen</h3><p>Nur von der Kursleitung freigegebene Beobachtungen derselben Exkursion. Keine Änderung am Referenzatlas.</p>
       <div class="review-actions"><button id="sharedLoad" class="btn primary">Freigaben laden</button><span id="sharedStatus" role="status" aria-live="polite"></span></div><div id="sharedList" class="review-gallery"></div></div>`;
     $('.access-stack').prepend(sharedPanel);$('.access-stack').prepend(sharedButton);$('.access-stack').prepend(section);$('.access-stack').prepend(button);
-    const style=document.createElement('style');style.textContent=`.review-workspace{display:grid;gap:12px;min-width:0}.review-workspace label{display:grid;gap:4px;min-width:0}.review-workspace input,.review-workspace select,.review-workspace textarea{box-sizing:border-box;min-width:0;width:100%;padding:9px;border:1px solid #aeced0;border-radius:8px}.review-actions{display:flex;align-items:end;gap:8px;flex-wrap:wrap}.review-actions label{flex:1 1 210px}.review-columns{display:grid;grid-template-columns:minmax(160px,1fr) minmax(0,2fr);gap:12px}.review-list{display:grid;gap:7px;max-height:65vh;overflow-y:auto;align-content:start}.review-list button{text-align:left;white-space:normal}.review-list button[aria-pressed="true"]{outline:3px solid #119b9b}.review-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.review-photo{display:block;max-width:100%;max-height:320px;object-fit:contain}.review-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}.review-gallery article{position:relative;aspect-ratio:1;padding:0;border:1px solid #a9ced4;border-radius:10px;min-width:0;overflow:hidden;background:#e4f0f2}.review-gallery article img{display:block;width:100%;height:100%;object-fit:cover}.shared-observation-placeholder{display:grid;place-items:center;width:100%;height:100%;color:#56727a;font-size:38px}.shared-observation-view{position:absolute;right:5px;bottom:5px;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:#087f9c;color:#fff;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 3px 10px #0005}.shared-observation-view:disabled{opacity:.55;cursor:wait}@media(max-width:640px){.review-columns{grid-template-columns:1fr}}`;document.head.append(style);
+    const style=document.createElement('style');style.textContent=`.review-workspace{display:grid;gap:12px;min-width:0}.review-workspace label{display:grid;gap:4px;min-width:0}.review-workspace input,.review-workspace select,.review-workspace textarea{box-sizing:border-box;min-width:0;width:100%;padding:9px;border:1px solid #aeced0;border-radius:8px}.review-actions{display:flex;align-items:end;gap:8px;flex-wrap:wrap}.review-actions label{flex:1 1 210px}.review-columns{display:grid;grid-template-columns:minmax(160px,1fr) minmax(0,2fr);gap:12px}.review-list{display:grid;gap:7px;max-height:65vh;overflow-y:auto;align-content:start}.review-list button{text-align:left;white-space:normal}.review-list button[aria-pressed="true"]{outline:3px solid #119b9b}.review-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.review-photo{display:block;max-width:100%;max-height:320px;object-fit:contain}.review-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}.review-gallery article{position:relative;aspect-ratio:1;padding:0;border:1px solid #a9ced4;border-radius:10px;min-width:0;overflow:hidden;background:#e4f0f2}.review-gallery article img{display:block;width:100%;height:100%;object-fit:cover}.shared-observation-placeholder{display:grid;place-items:center;width:100%;height:100%;color:#56727a;font-size:38px}.shared-observation-view{position:absolute;right:5px;bottom:5px;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:#087f9c;color:#fff;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 3px 10px #0005}.shared-observation-view:disabled{opacity:.55;cursor:wait}@media(max-width:640px){.review-columns{grid-template-columns:1fr}}`;style.textContent+=`.review-gallery .shared-observation-card{position:relative;display:block;width:100%;aspect-ratio:1;padding:0;overflow:hidden;border:1px solid #a9ced4;border-radius:10px;background:#e4f0f2;cursor:pointer}.review-gallery .shared-observation-card img{display:block;width:100%;height:100%;object-fit:cover}.review-gallery .shared-observation-card:disabled{cursor:wait}.shared-observation-loading{display:grid;place-items:center;width:100%;height:100%;color:#56727a;font-size:28px}.shared-observation-card:focus-visible{outline:3px solid #087f9c;outline-offset:2px}`;document.head.append(style);
     $('#reviewFields').innerHTML=taxFields.map(k=>`<label>${({group:'Gruppe',family:'Familie',genus:'Gattung',species:'Art',de:'Deutscher Name',en:'Englischer Name'})[k]}<input id="review-${k}" maxlength="100"></label>`).join('');
     button.onclick=()=>section.classList.toggle('hidden');sharedButton.onclick=()=>sharedPanel.classList.toggle('hidden');
     $('#reviewLoadExc').onclick=()=>safe(loadExcursions);$('#reviewLoad').onclick=()=>safe(loadReviews);
     $('#reviewExc').onchange=()=>{state.selected=$('#reviewExc').value;state.observations=[];state.selectedItem=null;$('#reviewPhoto').removeAttribute('src');delete $('#reviewPhoto').dataset.observationKey;renderReviews();};
     $('#reviewSave').onclick=()=>safe(()=>change('review-save'));$('#reviewApprove').onclick=()=>safe(()=>change('review-approve'));
     $('#reviewWithdraw').onclick=()=>safe(()=>change('review-withdraw'));$('#sharedLoad').onclick=()=>safe(loadShared,true);
-    window.addEventListener('farbatlas:student-team-session',()=>{state.shared=[];renderShared();});
+    window.addEventListener('farbatlas:student-team-session',()=>{state.shared=[];state.selectedShared='';state.photos.clear();state.photoTiles.clear();renderShared();});
   }
   const safe=async fn=>{try{await fn();}catch(error){status(error.message,true);sharedStatus(error.message,true);}};
   async function loadExcursions(){
@@ -120,19 +120,59 @@
   }
   async function loadShared(){
     const ctx=await studentExcursion();const response=await request('shared-list',{excursionId:ctx.id},ctx.token);
-    state.shared=response.observations||[];state.selectedShared=ctx.id;renderShared();sharedStatus(`${state.shared.length} freigegebene Beobachtung(en).`);
+    state.shared=response.observations||[];state.selectedShared=ctx.id;state.photos.clear();state.photoTiles.clear();renderShared();
+    const total=state.shared.length;if(!total){sharedStatus('Keine freigegebenen Beobachtungen.');return;}
+    let next=0,loaded=0,failed=0,firstError='',stopped=false;
+    sharedStatus(`Fotos werden geladen: 0 von ${total} …`);
+    const worker=async()=>{
+      while(!stopped){
+        const index=next++;
+        if(index>=total||state.selectedShared!==ctx.id)return;
+        const row=state.shared[index];
+        try{
+          const result=await request('shared-photo',{excursionId:ctx.id,id:row.id},ctx.token);
+          if(state.selectedShared!==ctx.id)return;
+          const source='data:image/jpeg;base64,'+result.data;state.photos.set(row.id,source);
+          const tile=state.photoTiles.get(row.id);
+          if(tile){tile.image.src=source;tile.button.replaceChildren(tile.image);}
+          loaded++;
+        }catch(error){
+          if(state.selectedShared!==ctx.id)return;
+          failed++;firstError ||= error.message;
+          const tile=state.photoTiles.get(row.id);
+          if(tile){tile.placeholder.textContent='⚠';tile.button.setAttribute('aria-label',`Foto konnte nicht geladen werden: ${displayTitle(row)} · Team ${row.teamName}`);}
+          if(error.status===401||error.status===403)stopped=true;
+        }
+        sharedStatus(`Fotos geprüft: ${loaded+failed} von ${total} …`);
+      }
+    };
+    await Promise.all(Array.from({length:Math.min(3,total)},worker));
+    if(state.selectedShared!==ctx.id)return;
+    for(const row of state.shared){
+      const tile=state.photoTiles.get(row.id);if(!tile)continue;
+      const loaded=state.photos.has(row.id);tile.button.disabled=!loaded;
+      if(loaded)tile.button.setAttribute('aria-label',`Großansicht öffnen: ${displayTitle(row)} · Team ${row.teamName}`);
+    }
+    const remaining=total-loaded-failed;
+    sharedStatus(`${loaded} von ${total} Fotos geladen${failed?` · ${failed} fehlgeschlagen: ${firstError}`:''}${remaining?` · ${remaining} nicht versucht`:''}.`,Boolean(failed||remaining));
+  }
+  function sharedGalleryItem(row){
+    const taxonomy=row.taxonomy||{},hasGermanName=Boolean(String(taxonomy.de||'').trim());
+    return{id:row.id,src:state.photos.get(row.id),de:hasGermanName?taxonomy.de:displayTitle(row),
+      group:taxonomy.group||'',family:taxonomy.family||'',genus:hasGermanName?taxonomy.genus||'':'',
+      species:hasGermanName?taxonomy.species||'':'',en:taxonomy.en||'',place:row.place||'',
+      date:row.createdAt||'',author:row.teamName||'',original:row.id};
   }
   function renderShared(){
-    const list=$('#sharedList');if(!list)return;list.replaceChildren();
+    const list=$('#sharedList');if(!list)return;list.replaceChildren();state.photoTiles.clear();
     for(const row of state.shared){
-      const title=displayTitle(row),article=document.createElement('article');article.className='shared-observation-card';
-      article.title=`${title} · Team ${row.teamName}`;
-      const placeholder=document.createElement('span');placeholder.className='shared-observation-placeholder';placeholder.textContent='▧';placeholder.setAttribute('aria-hidden','true');
-      const b=document.createElement('button');b.type='button';b.className='shared-observation-view';b.textContent='◉';b.title='Foto anzeigen';b.setAttribute('aria-label',`Foto anzeigen: ${title} · Team ${row.teamName}`);
-      b.onclick=()=>safe(async()=>{const ctx=await studentExcursion();if(ctx.id!==state.selectedShared)throw new Error('Teamidentität geändert. Neu laden.');
-        const result=await request('shared-photo',{excursionId:ctx.id,id:row.id},ctx.token);
-        const img=document.createElement('img');img.alt=`Freigegebenes Teamfoto: ${title} · Team ${row.teamName}`;img.src='data:image/jpeg;base64,'+result.data;article.replaceChildren(img);});
-      article.append(placeholder,b);list.append(article);
+      const title=displayTitle(row),button=document.createElement('button');button.type='button';button.className='shared-observation-card';
+      button.disabled=true;button.setAttribute('aria-label',`Foto wird geladen: ${title} · Team ${row.teamName}`);
+      const image=document.createElement('img');image.alt='';
+      const placeholder=document.createElement('span');placeholder.className='shared-observation-loading';placeholder.textContent='…';placeholder.setAttribute('aria-hidden','true');
+      const source=state.photos.get(row.id);if(source){image.src=source;button.append(image);button.disabled=false;}else button.append(placeholder);
+      button.onclick=()=>{const gallery=state.shared.filter(item=>state.photos.has(item.id)).map(sharedGalleryItem);if(typeof window.FarbatlasOpenGallery!=='function'){sharedStatus('Bildgalerie ist derzeit nicht verfügbar.',true);return;}window.FarbatlasOpenGallery(gallery,row.id);};
+      state.photoTiles.set(row.id,{button,image,placeholder});list.append(button);
     }
     if(!state.shared.length)list.textContent='Derzeit keine freigegebenen Teambeobachtungen.';
   }

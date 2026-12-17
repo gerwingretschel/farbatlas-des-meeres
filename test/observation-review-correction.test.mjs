@@ -98,31 +98,38 @@ test('Browserfluss: Foto bleibt sofort nach Speichern, verständliche Einreichun
   assert.equal(map.get('#reviewOriginal').textContent.includes('"level"'),false);
 });
 
-test('freigegebene Teambeobachtungen werden als kompakte Bildkacheln angezeigt',async()=>{
+test('freigegebene Teamfotos laden direkt und öffnen die vollständige Galerie beim Anklicken',async()=>{
   const {map,doc}=setupDom();
-  const shared={id,teamName:'Blau',excursionId:exc,taxonomy:{level:'gruppe',de:'Koralle'}};
+  const secondId='a12b1234-1234-4123-8123-123456789ab0';
+  const sharedRows=[
+    {id,teamName:'Blau',excursionId:exc,taxonomy:{level:'gruppe',de:'Koralle'}},
+    {id:secondId,teamName:'Grün',excursionId:exc,taxonomy:{level:'art',de:'Seestern',genus:'Asterias',species:'rubens'}}
+  ];
+  let photoCalls=0,openedGallery=null;
   const fetch=async(url,options)=>{
     const body=JSON.parse(options.body);
     if(body.action==='excursion-team-session')return{ok:true,json:async()=>({excursion:{id:exc}})};
-    if(body.action==='shared-list')return{ok:true,json:async()=>({observations:[shared]})};
-    if(body.action==='shared-photo')return{ok:true,json:async()=>({data:'/9j/2Q=='})};
+    if(body.action==='shared-list')return{ok:true,json:async()=>({observations:sharedRows})};
+    if(body.action==='shared-photo'){photoCalls++;return{ok:true,json:async()=>({data:body.id===id?'/9j/2Q==':'/9j/3Q=='})};}
     throw Error('unexpected '+body.action);
   };
-  const window={addEventListener(){}};
+  const window={addEventListener(){},FarbatlasOpenGallery:(items,selectedId)=>{openedGallery={items,selectedId};}};
   const client=await fs.readFile(path.join(here,'../observation-review-client.js'),'utf8');
   vm.runInNewContext(client,{document:doc,window,sessionStorage:{getItem:()=> 'test-token'},fetch,console},{filename:'observation-review-client.js'});
   doc.onReady();
   await map.get('#sharedLoad').onclick();
-  const article=map.get('#sharedList').children[0];
-  assert.equal(article.className,'shared-observation-card');
-  assert.equal(article.children[0].className,'shared-observation-placeholder');
-  const view=article.children[1];
-  assert.equal(view.className,'shared-observation-view');
-  assert.equal(view['aria-label'],'Foto anzeigen: Koralle · Team Blau');
-  await view.onclick();
-  assert.equal(article.children.length,1);
-  assert.equal(article.children[0].alt,'Freigegebenes Teamfoto: Koralle · Team Blau');
-  assert.equal(article.children[0].src,'data:image/jpeg;base64,/9j/2Q==');
+  const tiles=map.get('#sharedList').children;
+  assert.equal(tiles.length,2);
+  assert.equal(photoCalls,2);
+  assert.equal(tiles[0].className,'shared-observation-card');
+  assert.equal(tiles[0].disabled,false);
+  assert.equal(tiles[0].children.length,1);
+  assert.equal(tiles[0].children[0].src,'data:image/jpeg;base64,/9j/2Q==');
+  assert.match(tiles[0]['aria-label'],/Großansicht öffnen: Koralle · Team Blau/);
+  await tiles[1].onclick();
+  assert.deepEqual(Array.from(openedGallery.items,item=>item.id),[id,secondId]);
+  assert.equal(openedGallery.selectedId,secondId);
+  assert.equal(openedGallery.items[1].src,'data:image/jpeg;base64,/9j/3Q==');
   assert.match(doc.head.children[0].textContent,/repeat\(auto-fill,minmax\(110px,1fr\)\)/);
   assert.match(doc.head.children[0].textContent,/aspect-ratio:1/);
 });

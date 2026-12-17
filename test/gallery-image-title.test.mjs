@@ -70,3 +70,13 @@ test('large photo views use the same press-and-hold fullscreen magnifier behavio
   assert.match(index, /magnifiedWidth=width\*scale\*2/);
   assert.match(index, /\.gallery-stage img\.full\{cursor:zoom-in/);
 });
+
+test('shared observations open their collection in the existing titled, navigable gallery', () => {
+  assert.match(index, /window\.FarbatlasOpenGallery=.*galleryInfo=false;renderGalleryModal\(\)/);
+  const renderer = index.slice(renderStart, renderEnd);
+  assert.match(renderer, /gallery-image-title/);
+  assert.match(renderer, /gallerySet\.length>1/);
+  assert.match(renderer, /setupAtlasMagnifier\(\)/);
+  assert.match(index, /function showPreviousGalleryImage\(\)/);
+  assert.match(index, /function showNextGalleryImage\(\)/);
+});
