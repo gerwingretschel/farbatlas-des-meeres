@@ -304,6 +304,7 @@
   }
   function renderSession(r = null) {
     q('#excTeamSession').textContent = state.teamToken && r ? `Angemeldet: ${r.team.name} · ${r.excursion.title}` : 'Kein Team angemeldet.';
+    window.dispatchEvent(new CustomEvent('farbatlas:student-team-session', { detail: { authenticated: Boolean(state.teamToken && r) } }));
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once:true}); else init();
 })();

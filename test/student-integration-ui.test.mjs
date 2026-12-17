@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const src=fs.readFileSync(new URL('../student-workspace.js',import.meta.url),'utf8');
+const excursions=fs.readFileSync(new URL('../excursions-client.js',import.meta.url),'utf8');
 const sw=fs.readFileSync(new URL('../farbatlas-sw.js',import.meta.url),'utf8');
 const installer=fs.readFileSync(new URL('../inject-v10.mjs',import.meta.url),'utf8');
 function context(){const handlers=new Map(),state={};const document={readyState:'loading',addEventListener:(name,fn)=>handlers.set(name,fn),querySelector:()=>null};
@@ -13,6 +14,14 @@ function context(){const handlers=new Map(),state={};const document={readyState:
 }
 test('Student workspace has no side effects before DOM initializes',()=>{
  const c=context();assert.equal(c.handlers.has('DOMContentLoaded'),true);assert.doesNotThrow(()=>c.handlers.get('DOMContentLoaded')());
+});
+test('Unattended student workspace offers a shortcut to team sign-in',()=>{
+ assert.match(src,/loginShortcut\.textContent='Team anmelden'/);
+ assert.match(src,/insertAdjacentElement\('afterend',loginShortcut\)/);
+ assert.match(src,/if\(excPanel\.classList\.contains\('hidden'\)\)excToggle\.click\(\)/);
+ assert.match(src,/join\.scrollIntoView\(\{behavior:'smooth',block:'start'\}\)/);
+ assert.match(src,/farbatlas:student-team-session/);
+ assert.match(excursions,/farbatlas:student-team-session/);
 });
 test('Service worker caches new client code and never intercepts /api',()=>{
  assert.match(sw,/['"]\/student-workspace\.js['"]/);

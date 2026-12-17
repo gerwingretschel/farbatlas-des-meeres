@@ -98,8 +98,11 @@
     }
   }
   async function refreshIdentity(){
-    if(!token()){status('Team-PIN über „Exkursion & Teams“ eingeben.');return;}
-    const r=await getSession();const scope=r.excursion.id+':'+r.team.id;
+    if(!token()){status('Team-PIN über „Exkursion & Teams“ eingeben.');$('#studentLoginShortcut')?.classList.remove('hidden');return;}
+    let r;
+    try{r=await getSession();}catch(error){$('#studentLoginShortcut')?.classList.remove('hidden');throw error;}
+    $('#studentLoginShortcut')?.classList.add('hidden');
+    const scope=r.excursion.id+':'+r.team.id;
     if(state.scope!==scope){state.scope=scope;state.identity=r;state.references=await get(REF,scope)||[];renderReferences();await renderQueue();}
     const pendingSession=JSON.parse(sessionStorage.getItem(SESSION)||'null');
     if(pendingSession?.scope===scope && pendingSession?.token!==token())status('Team-Sitzung wurde gewechselt. Lokale Teamdaten sind an dieses Gerät gebunden.');
@@ -318,6 +321,32 @@
       <div class="student-fields"><label>Stufe <select id="studentLevel"><option value="unbestimmt">Unbestimmt</option><option value="gruppe">Gruppe</option><option value="familie">Familie</option><option value="gattung">Gattung</option><option value="art">Art</option></select></label><label>Gruppe <input id="studentGroup" maxlength="100"></label><label>Familie <input id="studentFamily" maxlength="100"></label><label>Gattung <input id="studentGenus" maxlength="100"></label><label>Art <input id="studentSpecies" maxlength="100"></label><label>Deutscher Name <input id="studentDe" maxlength="100"></label><label>Englischer Name <input id="studentEn" maxlength="100"></label><label>Fundort <input id="studentPlace" maxlength="100"></label><label>Beschreiber <input id="studentAuthor" maxlength="100"></label><label>Sicherheit <select id="studentConfidence"><option value="unsicher">Unsicher</option><option value="wahrscheinlich">Wahrscheinlich</option><option value="sicher">Sicher</option></select></label></div><label>Beobachtungsnotiz <textarea id="studentNote" maxlength="500" rows="2"></textarea></label>
       <div class="student-row"><button id="studentSave" class="btn primary">Lokal speichern</button><button id="studentSync" class="btn good">Ausstehende Uploads synchronisieren</button></div><p id="studentSyncProgress" role="status" aria-live="polite"></p><h4>Auf diesem Gerät gespeicherte Bestimmungen</h4><p id="studentPending"></p><p><small>Nur komprimierte Unterrichtsbilder (max. 400 KB). Daten verbleiben bis zur erfolgreichen Synchronisierung auf diesem Gerät. Vor Gerätewechsel synchronisieren. Referenzatlas wird niemals überschrieben.</small></p><button id="studentLoadMy" class="btn">Meine Teambeobachtungen vom Server laden</button><div id="studentQueue"></div></div>`;
     const style=document.createElement('style');style.textContent='.student-workspace{display:grid;gap:10px;min-width:0;max-width:100%}.student-workspace label{display:grid;gap:4px}.student-workspace input,.student-workspace textarea,.student-workspace select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:9px;border:1px solid #a4ced2;border-radius:8px}.student-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0;max-width:100%}.student-compare figure{margin:0;min-width:0}.student-compare img{width:100%;min-width:0;height:220px;object-fit:contain;background:#e4f0f2}.student-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0;max-width:100%}.student-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;min-width:0;max-width:100%}.student-card{display:grid;grid-template-columns:100px 1fr;gap:12px;border:1px solid #a4ced2;border-radius:10px;padding:10px;margin:8px 0}.student-card img{width:100px;height:100px;object-fit:contain}.student-row>*{box-sizing:border-box;min-width:0;max-width:100%}.student-row select{flex:1 1 100%;width:100%}.student-row button{white-space:normal;overflow-wrap:anywhere}.student-reference-tools{display:grid;gap:8px;min-width:0;max-width:100%}.student-reference-carousel{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;gap:8px;align-items:center;min-width:0;max-width:100%;touch-action:pan-y}.student-reference-carousel figure{min-width:0;margin:0;text-align:center}.student-reference-carousel img{width:100%;height:auto;max-height:min(45vh,360px);min-height:0;object-fit:contain;border-radius:8px}.student-reference-carousel figcaption{font-weight:650;overflow-wrap:anywhere}.student-reference-carousel small{display:block;color:#56727a}.student-reference-carousel button{min-width:42px;min-height:44px}.student-reference-empty{grid-column:1/-1;text-align:center;padding:12px;color:#56727a}@media(max-width:520px){.student-compare,.student-fields{grid-template-columns:minmax(0,1fr)}}';style.textContent+='.student-compare>figure img{height:min(45vh,360px);min-height:180px}@media(max-width:520px) and (orientation:landscape){.student-compare{grid-template-columns:repeat(2,minmax(0,1fr))}}';document.head.append(style);
+    const loginShortcut=document.createElement('button');
+    loginShortcut.id='studentLoginShortcut';loginShortcut.type='button';
+    loginShortcut.className=`btn primary${token()?' hidden':''}`;
+    loginShortcut.style.cssText='justify-self:start;padding:6px 10px;font-size:14px';
+    loginShortcut.textContent='Team anmelden';
+    loginShortcut.setAttribute('aria-label','Zur Team-Anmeldung');
+    panel.querySelector('#studentIdentity').insertAdjacentElement('afterend',loginShortcut);
+    loginShortcut.onclick=()=>{
+      const excPanel=$('#excPanel'),excToggle=$('#excToggle');
+      if(!excPanel||!excToggle){status('Die Team-Anmeldung ist derzeit nicht verfügbar.',true);return;}
+      if(excPanel.classList.contains('hidden'))excToggle.click();
+      const join=$('#excJoin');
+      if(!join){status('Die Team-Anmeldung ist derzeit nicht verfügbar.',true);return;}
+      join.scrollIntoView({behavior:'smooth',block:'start'});
+      $('#excJoinId').focus({preventScroll:true});
+    };
+    window.addEventListener('farbatlas:student-team-session',event=>{
+      if(event.detail?.authenticated){
+        loginShortcut.classList.add('hidden');
+        safe(refreshIdentity);
+      }else{
+        loginShortcut.classList.remove('hidden');
+        $('#studentIdentity').textContent='Bitte als Schülerteam anmelden.';
+        status('Team-PIN über „Exkursion & Teams“ eingeben.');
+      }
+    });
     $('.access-stack').prepend(panel);$('.access-stack').prepend(button);
     button.onclick=()=>{const show=panel.classList.contains('hidden');panel.classList.toggle('hidden',!show);if(show)safe(refreshIdentity);};$('#studentCheck').onclick=()=>safe(refreshIdentity);
     $('#studentLoadMy').onclick=()=>safe(loadMyObservations);
@@ -336,6 +365,7 @@
     try { const cached=JSON.parse(sessionStorage.getItem(SESSION)||'null');if(cached?.token && cached.token===token() && /^[A-Za-z0-9_-]{12}:[A-Za-z0-9_-]{12}$/.test(cached.scope)){
       state.scope=cached.scope;state.identity={excursion:cached.excursion,team:cached.team};
       $('#studentIdentity').textContent=`Offline-Arbeitsbereich: ${cached.excursion.title} · ${cached.team.name}`;
+      $('#studentLoginShortcut').classList.add('hidden');
       safe(async()=>{state.references=await get(REF,key())||[];renderReferences();await renderQueue();status('Offline-Arbeit bereit; Synchronisation erfordert eine gültige Online-Sitzung.');});
     }}catch{}
     // Kein automatischer Versand beim Verbindungswechsel: erst die aktuelle Team-Sitzung prüfen.
