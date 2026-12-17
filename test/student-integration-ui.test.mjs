@@ -58,6 +58,15 @@ test('Reference group filter offers All first, defaults to it and includes every
  assert.match(src,/if\(!group\)return state\.references/);
  assert.match(src,/else select\.value=''/);
 });
+test('Press-and-hold magnifier supports own and reference photos and tracks pointer movement',()=>{
+ assert.match(src,/\[\$\('#studentOwn'\),\$\('#studentReference'\)\]/);
+ assert.match(src,/addEventListener\('pointerdown'/);
+ assert.match(src,/addEventListener\('pointermove'/);
+ assert.match(src,/addEventListener\('pointerup',closeMagnifier/);
+ assert.match(src,/addEventListener\('pointercancel',closeMagnifier/);
+ assert.match(src,/magnifierImage\.style\.width=`\$\{frameWidth\*2\}px`/);
+ assert.match(src,/magnifierImage\.style\.height=`\$\{frameHeight\*2\}px`/);
+});
 test('Reference image sits below the own photo, with preparation controls below both images',()=>{
  const markup=src.match(/panel\.innerHTML=`([\s\S]*?)`;/)?.[1];
  assert.ok(markup);

@@ -321,6 +321,56 @@
       <div class="student-fields"><label>Stufe <select id="studentLevel"><option value="unbestimmt">Unbestimmt</option><option value="gruppe">Gruppe</option><option value="familie">Familie</option><option value="gattung">Gattung</option><option value="art">Art</option></select></label><label>Gruppe <input id="studentGroup" maxlength="100"></label><label>Familie <input id="studentFamily" maxlength="100"></label><label>Gattung <input id="studentGenus" maxlength="100"></label><label>Art <input id="studentSpecies" maxlength="100"></label><label>Deutscher Name <input id="studentDe" maxlength="100"></label><label>Englischer Name <input id="studentEn" maxlength="100"></label><label>Fundort <input id="studentPlace" maxlength="100"></label><label>Beschreiber <input id="studentAuthor" maxlength="100"></label><label>Sicherheit <select id="studentConfidence"><option value="unsicher">Unsicher</option><option value="wahrscheinlich">Wahrscheinlich</option><option value="sicher">Sicher</option></select></label></div><label>Beobachtungsnotiz <textarea id="studentNote" maxlength="500" rows="2"></textarea></label>
       <div class="student-row"><button id="studentSave" class="btn primary">Lokal speichern</button><button id="studentSync" class="btn good">Ausstehende Uploads synchronisieren</button></div><p id="studentSyncProgress" role="status" aria-live="polite"></p><h4>Auf diesem Gerät gespeicherte Bestimmungen</h4><p id="studentPending"></p><p><small>Nur komprimierte Unterrichtsbilder (max. 400 KB). Daten verbleiben bis zur erfolgreichen Synchronisierung auf diesem Gerät. Vor Gerätewechsel synchronisieren. Referenzatlas wird niemals überschrieben.</small></p><button id="studentLoadMy" class="btn">Meine Teambeobachtungen vom Server laden</button><div id="studentQueue"></div></div>`;
     const style=document.createElement('style');style.textContent='.student-workspace{display:grid;gap:10px;min-width:0;max-width:100%}.student-workspace label{display:grid;gap:4px}.student-workspace input,.student-workspace textarea,.student-workspace select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:9px;border:1px solid #a4ced2;border-radius:8px}.student-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0;max-width:100%}.student-compare figure{margin:0;min-width:0}.student-compare img{width:100%;min-width:0;height:220px;object-fit:contain;background:#e4f0f2}.student-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0;max-width:100%}.student-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;min-width:0;max-width:100%}.student-card{display:grid;grid-template-columns:100px 1fr;gap:12px;border:1px solid #a4ced2;border-radius:10px;padding:10px;margin:8px 0}.student-card img{width:100px;height:100px;object-fit:contain}.student-row>*{box-sizing:border-box;min-width:0;max-width:100%}.student-row select{flex:1 1 100%;width:100%}.student-row button{white-space:normal;overflow-wrap:anywhere}.student-reference-tools{display:grid;gap:8px;min-width:0;max-width:100%}.student-reference-carousel{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;gap:8px;align-items:center;min-width:0;max-width:100%;touch-action:pan-y}.student-reference-carousel figure{min-width:0;margin:0;text-align:center}.student-reference-carousel img{width:100%;height:auto;max-height:min(45vh,360px);min-height:0;object-fit:contain;border-radius:8px}.student-reference-carousel figcaption{font-weight:650;overflow-wrap:anywhere}.student-reference-carousel small{display:block;color:#56727a}.student-reference-carousel button{min-width:42px;min-height:44px}.student-reference-empty{grid-column:1/-1;text-align:center;padding:12px;color:#56727a}@media(max-width:520px){.student-compare,.student-fields{grid-template-columns:minmax(0,1fr)}}';style.textContent+='.student-compare>figure img{height:min(45vh,360px);min-height:180px}@media(max-width:520px) and (orientation:landscape){.student-compare{grid-template-columns:repeat(2,minmax(0,1fr))}}';document.head.append(style);
+    const magnifierStyle=document.createElement('style');
+    magnifierStyle.textContent='.student-magnifier{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;background:#001821e8;touch-action:none;pointer-events:none}.student-magnifier-frame{position:relative;overflow:hidden;box-sizing:content-box;max-width:90vw;max-height:80vh;border:3px solid #fff;border-radius:14px;background:#062d40;box-shadow:0 12px 40px #0008}.student-magnifier-frame img{position:absolute;max-width:none;object-fit:fill;pointer-events:none;user-select:none;-webkit-user-drag:none}.student-magnifier-hint{margin:0;color:#fff;text-align:center;font-weight:750}.student-compare img{touch-action:none;user-select:none;-webkit-user-drag:none}';
+    document.head.append(magnifierStyle);
+    const magnifier=document.createElement('div');
+    magnifier.id='studentMagnifier';magnifier.className='student-magnifier hidden';
+    magnifier.setAttribute('role','dialog');magnifier.setAttribute('aria-modal','true');magnifier.setAttribute('aria-label','Vergrößerte Bildansicht');
+    const magnifierFrame=document.createElement('div');magnifierFrame.className='student-magnifier-frame';
+    const magnifierImage=document.createElement('img');magnifierImage.alt='';
+    magnifierFrame.append(magnifierImage);
+    const magnifierHint=document.createElement('p');magnifierHint.className='student-magnifier-hint';magnifierHint.textContent='Bewegen zum Verschieben · Loslassen zum Schließen';
+    magnifier.append(magnifierFrame,magnifierHint);document.body.append(magnifier);
+    let magnifiedSource=null,magnifierPointerId=null,magnifierX=0,magnifierY=0,magnifierGestureOnCarousel=false;
+    const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+    function updateMagnifier(x,y){
+      if(!magnifiedSource?.naturalWidth||!magnifiedSource?.naturalHeight)return;
+      magnifierX=x;magnifierY=y;
+      const bounds=magnifiedSource.getBoundingClientRect(),width=magnifiedSource.naturalWidth,height=magnifiedSource.naturalHeight;
+      const sourceScale=Math.min(bounds.width/width,bounds.height/height),renderedWidth=width*sourceScale,renderedHeight=height*sourceScale;
+      const contentLeft=bounds.left+(bounds.width-renderedWidth)/2,contentTop=bounds.top+(bounds.height-renderedHeight)/2;
+      const xRatio=clamp((x-contentLeft)/renderedWidth,0,1),yRatio=clamp((y-contentTop)/renderedHeight,0,1);
+      const scale=Math.min(window.innerWidth*.9/width,window.innerHeight*.76/height,1);
+      const frameWidth=Math.max(1,width*scale),frameHeight=Math.max(1,height*scale);
+      magnifierFrame.style.width=`${frameWidth}px`;magnifierFrame.style.height=`${frameHeight}px`;
+      const sourceUrl=magnifiedSource.currentSrc||magnifiedSource.src;
+      if(magnifierImage.dataset.source!==sourceUrl){magnifierImage.dataset.source=sourceUrl;magnifierImage.src=sourceUrl;magnifierImage.alt=magnifiedSource.alt||'Vergrößertes Foto';}
+      magnifierImage.style.width=`${frameWidth*2}px`;magnifierImage.style.height=`${frameHeight*2}px`;
+      magnifierImage.style.left=`${frameWidth*(.5-2*clamp(xRatio,.25,.75))}px`;
+      magnifierImage.style.top=`${frameHeight*(.5-2*clamp(yRatio,.25,.75))}px`;
+    }
+    function closeMagnifier(event){
+      if(!magnifiedSource||(event?.pointerId!==undefined&&event.pointerId!==magnifierPointerId))return;
+      magnifier.classList.add('hidden');magnifierImage.removeAttribute('src');delete magnifierImage.dataset.source;
+      magnifiedSource=null;magnifierPointerId=null;
+    }
+    [$('#studentOwn'),$('#studentReference')].forEach(image=>{
+      image.addEventListener('pointerdown',event=>{
+        if(event.button!==0||!image.naturalWidth||!image.naturalHeight)return;
+        event.preventDefault();magnifiedSource=image;magnifierPointerId=event.pointerId;
+        magnifierGestureOnCarousel=image.id==='studentReference'&&event.pointerType==='touch';
+        magnifier.classList.remove('hidden');updateMagnifier(event.clientX,event.clientY);
+      });
+    });
+    document.addEventListener('pointermove',event=>{
+      if(magnifiedSource&&event.pointerId===magnifierPointerId)updateMagnifier(event.clientX,event.clientY);
+    },true);
+    document.addEventListener('pointerup',closeMagnifier,true);
+    document.addEventListener('pointercancel',closeMagnifier,true);
+    window.addEventListener('blur',()=>closeMagnifier());
+    window.addEventListener('resize',()=>{if(magnifiedSource)updateMagnifier(magnifierX,magnifierY);});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMagnifier();},true);
     const loginShortcut=document.createElement('button');
     loginShortcut.id='studentLoginShortcut';loginShortcut.type='button';
     loginShortcut.className=`btn primary${token()?' hidden':''}`;
@@ -356,8 +406,9 @@
     $('#studentReferencePrevious').onclick=()=>moveReference(-1);$('#studentReferenceNext').onclick=()=>moveReference(1);
     const carousel=$('#studentReferenceCarousel');let touchStartX=null;
     carousel.addEventListener('keydown',event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();moveReference(event.key==='ArrowLeft'?-1:1);}});
-    carousel.addEventListener('touchstart',event=>{touchStartX=event.changedTouches[0]?.clientX??null;},{passive:true});
-    carousel.addEventListener('touchend',event=>{if(touchStartX===null)return;const delta=event.changedTouches[0]?.clientX-touchStartX;touchStartX=null;if(Math.abs(delta)>40)moveReference(delta<0?1:-1);},{passive:true});
+    carousel.addEventListener('touchstart',event=>{if(magnifierGestureOnCarousel){touchStartX=null;return;}touchStartX=event.changedTouches[0]?.clientX??null;},{passive:true});
+    carousel.addEventListener('touchend',event=>{if(magnifierGestureOnCarousel){magnifierGestureOnCarousel=false;touchStartX=null;return;}if(touchStartX===null)return;const delta=event.changedTouches[0]?.clientX-touchStartX;touchStartX=null;if(Math.abs(delta)>40)moveReference(delta<0?1:-1);},{passive:true});
+    carousel.addEventListener('touchcancel',()=>{magnifierGestureOnCarousel=false;touchStartX=null;},{passive:true});
     $('#studentFile').onchange=()=>safe(async()=>{const file=$('#studentFile').files[0];if(!file)return;const blob=await compress(file);state.draftPhoto=blob;$('#studentOwn').src=urlFor(blob);status(`Foto vorbereitet: ${Math.round(blob.size/1024)} KB. Jetzt lokal speichern.`);});
     window.addEventListener('online',()=>{if(state.scope){status('Verbindung wieder verfügbar. Teamzugang und Warteschlange werden geprüft.');safe(synchronize);}});
     window.addEventListener('beforeunload',()=>{revokeUrls();if(state.referenceObjectUrl)URL.revokeObjectURL(state.referenceObjectUrl);});
