@@ -141,15 +141,15 @@ test('Student workspace shows colored excursion/team identity, team details and 
  assert.match(src,/\.student-team-link\{[^}]*text-decoration:none/);
 });
 test('Opening the student workspace places its colored toggle bar at the top of the page',()=>{
- assert.match(src,/if\(show\)\{safe\(refreshIdentity\);if\(header\)header\.style\.transform='translateY\(-100%\)';window\.scrollTo\(\{top:Math\.max\(0,window\.scrollY\+button\.getBoundingClientRect\(\)\.top\),behavior:'auto'\}\)/);
- assert.match(src,/else if\(header\)header\.style\.removeProperty\('transform'\)/);
+ assert.match(src,/if\(show\)\{safe\(refreshIdentity\);if\(header\)header\.style\.visibility='hidden';window\.scrollTo\(\{top:Math\.max\(0,window\.scrollY\+button\.getBoundingClientRect\(\)\.top\),behavior:'auto'\}\)/);
+ assert.match(src,/else if\(header\)header\.style\.removeProperty\('visibility'\)/);
  assert.doesNotMatch(src,/header\.style\.position='static'/);
 });
-test('Touch photos allow page scrolling and restore press-and-drag magnification after a hold',()=>{
- assert.match(src,/\.student-compare img\{cursor:zoom-in;touch-action:none/);
+test('Touch photos use native page scrolling and allow magnifier drag after a hold',()=>{
+ assert.match(src,/\.student-compare img\{cursor:zoom-in;touch-action:pan-y/);
  assert.match(src,/touchCandidate\.timer=window\.setTimeout\(\(\)=>\{[\s\S]*?\},300\)/);
- assert.match(src,/window\.scrollBy\(0,touchCandidate\.lastY-event\.clientY\)/);
- assert.match(src,/else if\(magnifiedSource&&event\.pointerId===magnifierPointerId\)updateMagnifier/);
+ assert.match(src,/document\.addEventListener\('touchmove',event=>\{[\s\S]*?event\.preventDefault\(\);const touch=event\.touches\[0\];updateMagnifier/);
+ assert.match(src,/magnifiedSource&&event\.pointerId===magnifierPointerId&&event\.pointerType!=='touch'/);
 });
 test('Fundort and Beschreiber are saved, editable and sent with observations',()=>{
  assert.match(src,/id="studentPlace"/);
