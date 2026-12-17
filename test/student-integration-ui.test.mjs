@@ -140,6 +140,11 @@ test('Deleting a synced team observation warns that the server image will be per
  const queue=src.slice(src.indexOf('async function renderQueue()'),src.indexOf('async function refreshIdentity()'));
  assert.match(queue,/const warning=row\.revision\?'\\n\\nACHTUNG - nach einer Synchronisation wird das Bild auch vom Server endgültig gelöscht':''/);
  assert.match(queue,/confirm\(`Diese Beobachtung entfernen\?\$\{warning\}`\)/);
+ assert.match(queue,/const deletionPending=row\.status==='zu-löschen'/);
+ assert.match(queue,/student-card-delete-mark/);
+ assert.match(queue,/mark\.textContent='LÖSCHUNG VORGEMERKT'/);
+ assert.match(queue,/if\(deletionPending\)\{use\.disabled=del\.disabled=true/);
+ assert.match(src,/\.student-card-deletion-pending img\{filter:grayscale\(1\);opacity:\.45\}/);
 });
 test('Team observation gallery renders at most six previews per page and clamps the active page',()=>{
  const start=src.indexOf('function paginateQueue('),end=src.indexOf('function clearFields(',start);
