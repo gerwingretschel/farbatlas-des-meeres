@@ -58,8 +58,9 @@ function node(id=''){
 function setupDom(withCourseToggle=false){
   const ids=['reviewLoadExc','reviewLoad','reviewExc','reviewList','reviewPaging','reviewPrev','reviewNext','reviewPageInfo','reviewDetail','reviewTitle','reviewMeta','reviewOriginal',
     'reviewPhoto','reviewLevel','reviewFields','reviewPlace','reviewDescription','reviewNote','reviewApprove','reviewWithdraw',
-    'reviewSave','reviewHistory','reviewStatus','sharedLoad','sharedList','sharedPaging','sharedPrev','sharedNext','sharedPageInfo','sharedStatus'];
+    'reviewSave','reviewHistory','reviewStatus','sharedLoad','sharedSort','sharedSearchControl','sharedSearch','sharedList','sharedPaging','sharedPrev','sharedNext','sharedPageInfo','sharedStatus'];
   const map=new Map(ids.map(k=>['#'+k,node(k)]));
+  map.get('#sharedSort').value='release';map.get('#sharedSearchControl').hidden=true;
   for(const k of ['group','family','genus','species','de','en'])map.set('#review-'+k,node('review-'+k));
   const stack=node('stack');map.set('.access-stack',stack);
   if(withCourseToggle){const courseToggle=node('courseToggle');courseToggle.parentNode=stack;stack.children.push(courseToggle);map.set('#courseToggle',courseToggle);}
@@ -75,6 +76,15 @@ test('Kursleiterprüfung steht unmittelbar vor Kursleiter Login',async()=>{
   const order=map.get('.access-stack').children.map(item=>item.id);
   const login=order.indexOf('courseToggle');
   assert.deepEqual(order.slice(login-2,login),['reviewToggle','reviewPanel']);
+});
+test('Freigegebene Teambeobachtungen starten standardmäßig mit zuletzt freigegeben',async()=>{
+  const {map,doc}=setupDom();
+  map.get('#sharedSort').value='team';map.get('#sharedSearchControl').hidden=false;
+  const client=await fs.readFile(path.join(here,'../observation-review-client.js'),'utf8');
+  vm.runInNewContext(client,{document:doc,window:{addEventListener(){}},sessionStorage:{getItem:()=> 'test-token'},fetch,console},{filename:'observation-review-client.js'});
+  doc.onReady();
+  assert.equal(map.get('#sharedSort').value,'release');
+  assert.equal(map.get('#sharedSearchControl').hidden,true);
 });
 test('Browserfluss: Foto bleibt sofort nach Speichern, verständliche Einreichung, Name nach Laden',async()=>{
   const {map,doc}=setupDom();
@@ -242,4 +252,35 @@ test('Freigabevorschau zeigt höchstens sechs Kacheln und blättert zur nächste
   map.get('#sharedPrev').onclick();
   assert.equal(map.get('#sharedList').children.length,6);
   assert.equal(map.get('#sharedPageInfo').textContent,'Seite 1 von 2');
+});
+
+test('Freigaben lassen sich nach Freigabezeit, Team, Suchbegriff und Erstellungstag ordnen',async()=>{
+  const {map,doc}=setupDom();
+  const rows=[
+    {id:'a12b1234-1234-4123-8123-123456789ab1',teamName:'Alpha',excursionId:exc,reviewedAt:'2026-12-16T17:00:00Z',createdAt:'2026-12-17T12:00:00Z',taxonomy:{de:'Koralle'}},
+    {id:'a12b1234-1234-4123-8123-123456789ab0',teamName:'Beta',excursionId:exc,reviewedAt:'2026-12-17T17:00:00Z',createdAt:'2026-12-15T12:00:00Z',taxonomy:{de:'Seestern'}},
+    {id:'a12b1234-1234-4123-8123-123456789ab2',teamName:'Beta',excursionId:exc,reviewedAt:'2026-12-15T17:00:00Z',createdAt:'2026-12-17T10:00:00Z',taxonomy:{de:'Seeigel'}},
+    {id:'a12b1234-1234-4123-8123-123456789ab3',teamName:'Alpha',excursionId:exc,reviewedAt:'2026-12-14T17:00:00Z',createdAt:'2026-12-15T09:00:00Z',taxonomy:{de:'Schwamm'}}
+  ];
+  const fetch=async(url,options)=>{
+    const body=JSON.parse(options.body);
+    if(body.action==='excursion-team-session')return{ok:true,json:async()=>({excursion:{id:exc}})};
+    if(body.action==='shared-list')return{ok:true,json:async()=>({observations:rows})};
+    if(body.action==='shared-photo')return{ok:true,json:async()=>({data:'/9j/2Q=='})};
+    throw Error('unexpected '+body.action);
+  };
+  const client=await fs.readFile(path.join(here,'../observation-review-client.js'),'utf8');
+  vm.runInNewContext(client,{document:doc,window:{addEventListener(){}},sessionStorage:{getItem:()=> 'test-token'},fetch,console},{filename:'observation-review-client.js'});
+  doc.onReady();
+  await map.get('#sharedLoad').onclick();
+  assert.match(map.get('#sharedList').children[0]['aria-label'],/Seestern/);
+  map.get('#sharedSort').value='team';map.get('#sharedSort').onchange();
+  assert.deepEqual(map.get('#sharedList').children.map(group=>group.children[0].textContent),['Alpha','Beta']);
+  map.get('#sharedSort').value='day';map.get('#sharedSort').onchange();
+  assert.deepEqual(map.get('#sharedList').children.map(group=>group.children[0].textContent),['17.12.2026','15.12.2026']);
+  map.get('#sharedSort').value='search';map.get('#sharedSort').onchange();
+  assert.equal(map.get('#sharedSearchControl').hidden,false);
+  map.get('#sharedSearch').value='koralle';map.get('#sharedSearch').oninput();
+  assert.equal(map.get('#sharedList').children.length,1);
+  assert.match(map.get('#sharedList').children[0]['aria-label'],/Koralle/);
 });
