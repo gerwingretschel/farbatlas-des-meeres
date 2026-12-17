@@ -1,0 +1,158 @@
+[
+  {
+    "id": "kapitel-01",
+    "title": "1. Farbatlas des Meeres: Zweck und Aufbau",
+    "group": "Grundlagen",
+    "text": "Der Farbatlas des Meeres ist ein digitales Werkzeug für die meeresbiologische Ausbildung. Er verbindet einen Referenzatlas mit Lernmaterialien und einem Arbeitsbereich für Beobachtungen während einer Exkursion. Die Anwendung richtet sich an Teilnehmende, Schülerteams, Kursleitende und Administration.\nZWEI GETRENNTE DATENBEREICHE: Der Referenzatlas enthält vorbereitete Organismenbilder und Fachinformationen. Die Teambeobachtungen enthalten Fotos, Fundorte, Bestimmungen und Notizen, die während einer Exkursion entstehen. Teambeobachtungen verändern den Referenzatlas nicht – auch dann nicht, wenn eine Kursleitung die Bestimmung korrigiert oder die Beobachtung freigibt.\nDie App kann beim Bestimmen unterstützen, liefert aber keinen automatischen wissenschaftlichen Artnachweis. Bei unklarer Zuordnung lieber eine höhere Bestimmungsstufe (Gruppe, Familie oder Gattung) wählen und die Unsicherheit festhalten."
+  },
+  {
+    "id": "kapitel-02",
+    "title": "2. Die wichtigsten Bereiche auf einen Blick",
+    "group": "Grundlagen",
+    "text": "Atlas: Organismengruppen, Bildkarten, Suche und fachliche Informationen. Lernmodus: Bilder wiedererkennen und nicht gewusste Einträge wiederholen. Anleitung: dieses Handbuch mit Inhaltsverzeichnis und Volltextsuche.\nDatensatz öffnen / Offline-Vorbereitung: Referenzdatensatz auswählen, lokale Bibliothek vorbereiten und Cache verwalten. Exkursion & Teams: Exkursionen organisieren und Teamzugang per QR-Code und PIN herstellen. Schülerarbeitsplatz: eigene Fotos, Bestimmungen, lokale Speicherungen und Synchronisierung.\nKursleiter Login / Kursleiterbereich: je nach Berechtigung zugewiesene Referenzdatensätze und Änderungen bearbeiten. Kursleiterprüfung: eingereichte Teambeobachtungen prüfen, korrigieren, freigeben und Freigaben zurücknehmen. Freigegebene Teambeobachtungen: innerhalb derselben Exkursion gemeinsam sichtbare, geprüfte Fotos. Admin Login: technische und inhaltliche Verwaltung.\nMenüpunkte können je nach Rolle und geöffnetem Bereich verschieden angeordnet sein. Auf dem Smartphone die Abschnittsschalter öffnen; ein eingeklappter Bereich ist nicht automatisch gesperrt."
+  },
+  {
+    "id": "kapitel-03",
+    "title": "3. Schnellstart für Teilnehmende",
+    "group": "Grundlagen",
+    "text": "1. App bei bestehender Internetverbindung öffnen. 2. Richtigen Referenzdatensatz öffnen und prüfen, ob Atlasbilder erscheinen. 3. Bei Exkursionsarbeit den QR-Code des eigenen Teams öffnen und bei Aufforderung die Team-PIN eingeben. 4. Im Schülerarbeitsplatz die Team- und Exkursionsanzeige kontrollieren.\n5. Vor dem Weg ins Gelände die benötigten Referenzbilder offline vorbereiten. 6. Ein Testfoto aufnehmen oder auswählen, Bestimmung und Fundort ergänzen und „Lokal speichern“ wählen. 7. Bei Internetverbindung „Ausstehende Uploads synchronisieren“ verwenden und anschließend „Teambeobachtungen vom Server laden“ prüfen.\nWichtig: „Lokal gespeichert“ und „auf dem Server verfügbar“ sind zwei verschiedene Zustände. Das Gerät mit ausstehenden Beobachtungen nicht zurücksetzen und keine Browserdaten löschen."
+  },
+  {
+    "id": "kapitel-04",
+    "title": "4. Gerät, Browser, Server: Wo liegen meine Daten?",
+    "group": "Grundlagen",
+    "text": "LOKAL / BROWSERSPEICHER: Eine mit „Lokal speichern“ gesicherte Schülerbeobachtung liegt zunächst im Browser genau dieses Geräts. Ihre Anzeige in „Auf diesem Gerät gespeicherte Bestimmungen“ bestätigt keine Serverübertragung. Bei geschlossenem Tab, gelöschten Website-Daten, privaten Browsersitzungen oder Gerätewechsel besteht je nach Speicherzustand Verlustgefahr.\nSERVER / SYNCHRONISIERUNG: „Ausstehende Uploads synchronisieren“ überträgt ausstehende Einträge bei gültigem Teamzugang und Internetverbindung an den Server. Die App meldet verarbeitete und fehlgeschlagene Uploads. „Teambeobachtungen vom Server laden“ holt bereits gespeicherte Einträge zurück auf das aktuelle Gerät; es ist keine Upload-Funktion.\nCACHE / REFERENZBIBLIOTHEK: Vorbereitete Atlasbilder und Datensätze können lokal zwischengespeichert sein und bei fehlender Verbindung genutzt werden. Der Offline-Cache ist keine Sicherung aller Teambeobachtungen und auch keine vollständige Datensatz-Serversicherung."
+  },
+  {
+    "id": "kapitel-05",
+    "title": "5. Datensparmodus, Bilder und Offline-Vorbereitung",
+    "group": "Grundlagen",
+    "text": "Datensparmodus reduziert das Nachladen großer Bilder. Er ist nicht mit Offline-Nutzung gleichzusetzen. Ohne vorher vorbereitete Inhalte kann der Atlas auch mit eingeschaltetem Datensparmodus Internet benötigen.\nBei bestehender Internetverbindung den gewünschten Referenzdatensatz öffnen und im Datensatz-/Offline-Bereich die Bibliothek vorbereiten. Die datensparende Variante lädt Texte und Vorschaubilder; die vollständige Variante ergänzt große Unterrichtsbilder und benötigt mehr Zeit, Datenvolumen und Gerätespeicher. Im Schülerarbeitsplatz gibt es zusätzlich die Funktion zum Vorbereiten kleiner Referenzbilder.\nErst die Abschlussmeldung abwarten und anschließend ohne Internet testen: WLAN und mobile Daten ausschalten, die App erneut öffnen und mehrere vorbereitete Referenzbilder aufrufen. Große Bilder oder PDF-Lernmaterialien können ohne vorheriges Laden fehlen. Bei Problemen mit vollem Speicher nicht unüberlegt Website-Daten löschen – zuerst ausstehende Teamuploads sichern."
+  },
+  {
+    "id": "kapitel-06",
+    "title": "6. Datenschutz und verantwortlicher Umgang",
+    "group": "Grundlagen",
+    "text": "Zugangsdaten, Team-PINs und QR-Links nur an das vorgesehene Team weitergeben. Kursleitung und Administration verwenden jeweils ihre eigenen Zugänge. Für Teilnehmende möglichst sparsame Namensangaben nutzen; keine unnötigen personenbezogenen Angaben in Freitextfelder aufnehmen.\nFür Teambeobachtungen werden JPEG, PNG oder WebP als Quelle akzeptiert; die App erstellt daraus ein komprimiertes JPEG-Unterrichtsbild von höchstens 400 KB. Die ausgewählte Ursprungsdatei auf dem eigenen Gerät wird durch diesen App-Vorgang nicht als Original in den Referenzatlas übernommen. Beobachtungsfotos vor der Freigabe auf erkennbare Personen und sensible Informationen prüfen.\nEine Freigabe macht das Bild für andere angemeldete Teams derselben Exkursion sichtbar. Ungeprüfte Teambeobachtungen sind nicht automatisch Teil der gemeinsamen Galerie. Die Freigabe kann später zurückgenommen werden."
+  },
+  {
+    "id": "kapitel-07",
+    "title": "7. Anmeldung als Team: QR-Code und PIN",
+    "group": "Schülerteams",
+    "text": "Die Kursleitung stellt einen Team-QR-Code oder Teamlink und die dazugehörige PIN bereit. Den Link auf dem gewünschten Gerät öffnen und die PIN in „Exkursion & Teams“ eingeben. Danach kontrollieren, ob der richtige Exkursionsname und das richtige Team angezeigt werden.\nIm Schülerarbeitsplatz führt „Team anmelden“ direkt zum Anmeldebereich. Ein erfolgreich geprüfter Teamzugang ist nötig, damit lokale Beobachtungen der richtigen Exkursion und dem richtigen Team zugeordnet werden können. Die Offline-Wiederaufnahme funktioniert nur für die auf demselben Gerät beziehungsweise in der passenden Browsersitzung zuvor geprüfte Teamidentität.\nIst die PIN ungültig, wurde ein Team gelöscht oder die PIN zurückgesetzt, muss die Kursleitung einen aktuellen Zugang bereitstellen. Eine neu ausgegebene PIN macht frühere Team-Sitzungen ungültig. Niemals mit dem Zugang eines anderen Teams arbeiten."
+  },
+  {
+    "id": "kapitel-08",
+    "title": "8. Im Referenzatlas suchen und vergleichen",
+    "group": "Schülerteams",
+    "text": "Im Atlas nach Organismengruppe navigieren, die Suche verwenden und Bildkarten öffnen. Bei der Bestimmung nicht nur Farben vergleichen: Körperform, Gliederung, Flossen, Zeichnung, Lebensraum und Fundort berücksichtigen. Wissenschaftlicher Name, deutscher beziehungsweise englischer Name und ergänzende Informationen können bei der Einordnung helfen.\nIm Schülerarbeitsplatz „Referenzen vorbereiten“ nutzen, um die zugewiesene Referenzliste zu laden. Dort Organismengruppe und Suchbegriff wählen, durch Referenzbilder blättern und das eigene Foto mit einem Beispiel vergleichen. Über „Bestimmung übernehmen“ werden vorgeschlagene Angaben in die Eingabefelder übertragen; Bestimmungsstufe und Sicherheit anschließend selbst kontrollieren.\nEin Referenztreffer ist eine Orientierungshilfe, keine automatische Bestätigung. Wenn eine Art nicht sicher erkannt wird, auf Gattung, Familie, Gruppe oder „unbestimmt“ zurückgehen."
+  },
+  {
+    "id": "kapitel-09",
+    "title": "9. Eigene Beobachtung erfassen",
+    "group": "Schülerteams",
+    "text": "1. Im „Schülerarbeitsplatz“ auf „Foto aufnehmen oder auswählen“ gehen. Erlaubt sind JPEG, PNG und WebP bis 30 MB Ausgangsgröße. Das Foto wird vor dem Speichern lokal zu einem kleineren JPEG-Unterrichtsbild bis maximal 400 KB verarbeitet. 2. Vorschau prüfen und bei Bedarf ein anderes Foto wählen.\n3. Bestimmungsstufe wählen: unbestimmt, Gruppe, Familie, Gattung oder Art. Die für die Stufe nötigen Felder ausfüllen; auf Artstufe sind Gruppe, Familie, Gattung und Art erforderlich. 4. Sicherheit der Bestimmung bewusst auswählen und – soweit bekannt – deutschen oder englischen Namen ergänzen. 5. Fundort, Urheberangabe und kurze Beobachtungsnotiz eintragen.\n6. „Lokal speichern“ betätigen und Erfolgsmeldung prüfen. Die App lässt das zuletzt vorbereitete Foto gegebenenfalls für die nächste Bestimmung ausgewählt; vor einer neuen Beobachtung immer kontrollieren, dass das richtige Foto verwendet wird."
+  },
+  {
+    "id": "kapitel-10",
+    "title": "10. Lokal speichern, synchronisieren, vom Server laden",
+    "group": "Schülerteams",
+    "text": "„Lokal speichern“ bewahrt Foto und Angaben zunächst auf diesem Gerät auf. Im Bereich „Auf diesem Gerät gespeicherte Bestimmungen“ zeigen Status und Zähler an, welche Einträge noch ausstehen. Ein Zähler wie „1 lokal ausstehend · 1 auf diesem Gerät“ bedeutet: noch nicht vollständig übertragen.\nBei stabiler Verbindung „Ausstehende Uploads synchronisieren“ auswählen. Den Fortschritt bis zum Ende abwarten. Scheitert ein Eintrag, die angezeigte Fehlermeldung lesen und denselben vorhandenen Eintrag erneut übertragen – nicht vorschnell als neues Foto duplizieren. Bei Konflikten oder abgelaufener Sitzung zuerst den aktuellen Teamzugang prüfen.\nAnschließend „Teambeobachtungen vom Server laden“ verwenden und kontrollieren, ob die erwarteten Fotos und Bestimmungen erscheinen. Serverseitig gespeicherte Kopien können auf das Gerät übernommen werden; dies ersetzt nicht die Prüfung ausstehender lokaler Änderungen."
+  },
+  {
+    "id": "kapitel-11",
+    "title": "11. Sicher ohne Internet arbeiten",
+    "group": "Schülerteams",
+    "text": "VORHER::  App, Datensatz, Referenzen und gegebenenfalls Lernmaterialien bei bestehender Verbindung laden. Die Team-Anmeldung vorher erfolgreich prüfen und im gleichen Browser beziehungsweise Teamkontext bleiben. Einen realen Offline-Test mit deaktiviertem WLAN und Mobilfunk durchführen.\nUNTERWEGS::  Vorbereitete Referenzbilder vergleichen, Fotos aufnehmen oder auswählen und Beobachtungen über „Lokal speichern“ sichern. Die Upload-Warteschlange bleibt auf dem Gerät; ohne Netz können keine neuen Serverbestätigungen eingeholt werden. Nicht ausloggen, Browserdaten löschen oder ungeprüft zwischen Teamzugängen wechseln.\nDANACH::  Netzverbindung wiederherstellen. Die Teamidentität prüfen, die ausstehenden Uploads synchronisieren und die Serverbeobachtungen laden. Erst nach überprüfter Übertragung einen Gerätewechsel oder eine Speicherbereinigung in Erwägung ziehen."
+  },
+  {
+    "id": "kapitel-12",
+    "title": "12. Eigene Beobachtungen bearbeiten und löschen",
+    "group": "Schülerteams",
+    "text": "Im Schülerarbeitsplatz den bereits gespeicherten Eintrag öffnen, sofern die Funktion verfügbar ist. Ein lokaler Entwurf kann geändert und erneut lokal gespeichert werden. Nach einer erfolgreichen Serversynchronisierung werden Änderungen bei der nächsten Synchronisierung als Aktualisierung übertragen; der Server prüft dazu die Revision.\nEine Löschung eines bereits synchronisierten Eintrags wird gegebenenfalls zunächst lokal vorgemerkt und muss ebenfalls übertragen werden. Die Anzeige „LÖSCHUNG VORGEMERKT“ bedeutet deshalb nicht zwingend, dass der Datensatz auf dem Server schon gelöscht wurde. Die Synchronisierungsrückmeldung abwarten.\nFehlen Fotos oder erscheint ein Konflikt, zuerst Teamidentität, Netzverbindung, Status und Serverkopie prüfen. Nicht mehrere konkurrierende Fassungen erstellen, solange der vorhandene Eintrag noch aussteht."
+  },
+  {
+    "id": "kapitel-13",
+    "title": "13. Freigegebene Teambeobachtungen ansehen",
+    "group": "Schülerteams",
+    "text": "Der Bereich „Freigegebene Teambeobachtungen“ zeigt die von der Kursleitung freigegebenen Beiträge der eigenen Exkursion. Als Schülerteam anmelden und auf „Freigaben laden“ klicken. Die App lädt die zugehörigen Fotos; das kann bei vielen Bildern etwas dauern.\nDie Galerie bietet eine Suche und eine Sortierung nach jüngster Freigabe, Team oder Erstellungstag. Je nach Auswahl lassen sich Teamgruppen einblenden und Bilder in der Galerie öffnen. Andere Teams können die freigegebenen Inhalte betrachten, aber keine Kursleiterkorrektur durchführen.\nIst eine Beobachtung nicht sichtbar, kann sie noch ungeprüft sein oder ihre Freigabe wurde zurückgenommen. Eine Freigabe erstellt keinen neuen Referenzatlas-Eintrag und bedeutet nicht, dass die Art wissenschaftlich verbindlich nachgewiesen ist."
+  },
+  {
+    "id": "kapitel-14",
+    "title": "14. Lernmodus und Lernmaterialien",
+    "group": "Schülerteams",
+    "text": "Im „Lernmodus“ eine Organismengruppe wählen und die Bilder zur Wiedererkennung bearbeiten. Nicht richtig erkannte Bilder werden in späteren Durchgängen erneut abgefragt. Die Lernfunktion ergänzt die Bestimmungsarbeit, ersetzt sie aber nicht.\nKursbezogene Lernmaterialien können – je nach Freigabe und zugewiesenem Datensatz – als PDF oder andere Inhalte abrufbar sein. Für die Offline-Verwendung benötigte Dateien im Voraus laden und im Flugmodus öffnen. Im Datensparmodus kann vor großen Downloads eine zusätzliche Bestätigung erscheinen.\nBei nicht geladenen PDFs oder Bildern Verbindung, Berechtigung, Dateigröße und lokalen Cache prüfen. Für die fachliche Einordnung gilt weiterhin: Unsichere Zuordnungen kennzeichnen und bei Bedarf von der Kursleitung prüfen lassen."
+  },
+  {
+    "id": "kapitel-15",
+    "title": "15. Kursleitung: Anmeldung, Rollen und Berechtigungen",
+    "group": "Kursleitung",
+    "text": "Über „Kursleiter Login“ mit dem persönlichen Kursleiterzugang anmelden. Berechtigungen für Referenzdatensätze und Bearbeitungsfunktionen richten sich nach der Kontozuweisung. Kursleiterzugang und Adminmodus sind nicht identisch; Änderungen an einem Referenzdatensatz erfordern die jeweils vorgesehenen Rechte.\nIm Kursleiterbereich können zugewiesene Datensätze geöffnet und – abhängig von den Freigaben – bestimmte Inhalte geändert werden. Die Kursleiterprüfung für Teambeobachtungen ist davon getrennt. Sie betrifft die von Teams eingereichten Beobachtungen und niemals die geschützte Referenzbibliothek.\nVor Beginn einer Exkursion Login, Datensatzzuordnung, Teams und QR-Codes prüfen. Das Kursleiterkonto nicht zur Anmeldung von Schülerteams verwenden."
+  },
+  {
+    "id": "kapitel-16",
+    "title": "16. Exkursionen, Teams, QR-Codes und PINs",
+    "group": "Kursleitung",
+    "text": "Im Bereich „Exkursion & Teams“ eine Exkursion mit dem vorgesehenen Referenzdatensatz anlegen beziehungsweise auswählen. Teams hinzufügen, passende Zugangsdaten erzeugen und jedem Team seinen QR-Link sowie die PIN getrennt mitteilen. Die PIN wird beim Erstellen beziehungsweise Zurücksetzen nur einmal angezeigt: sicher aufbewahren.\nTeammitglieder nach den verfügbaren Funktionen verwalten. Bei PIN-Reset werden bisherige PIN und Team-Sitzungen ungültig; alle Betroffenen müssen sich mit dem neuen Zugang anmelden. Das Löschen eines Teams sperrt dessen Zugänge. Das Löschen einer Exkursion betrifft ihre Teams; Löschungen nur nach Prüfung des genauen Namens ausführen.\nDer Referenzdatensatz wird durch das Entfernen eines Teams oder einer Exkursion nicht inhaltlich verändert. Vor der Exkursion einen Testzugang auf einem Schülergerät durchführen."
+  },
+  {
+    "id": "kapitel-17",
+    "title": "17. Kursleiterprüfung: Neue Beobachtungen öffnen",
+    "group": "Kursleitung",
+    "text": "AUSBAUSTUFE 3 – AKTUELL: In „Kursleiterprüfung“ können Kursleitende und Administration die Beobachtungen ihrer Exkursionen prüfen. Mit gültigem Kursleiter- oder Adminkonto anmelden, „Kursleiterprüfung“ öffnen, „Exkursionen laden“ wählen, die gewünschte Exkursion auswählen und „Beobachtungen laden“ klicken.\nDie Beobachtungen erscheinen als Bildkacheln mit Teamzuordnung und Prüfstatus. Bei nicht freigegebenen Bildern zeigt die Kachel die Revision (z. B. „R1“); bei freigegebenen Beobachtungen erscheint eine grüne „F“-Markierung. Die Kacheln zeigen außerdem die Bestimmungssicherheit. Über „Zurück“ und „Weiter“ durch mehrere Seiten blättern.\nEine Bildkachel öffnen. Die Detailansicht enthält Foto, Team, Status, Revision, ursprüngliche Angaben, Bestimmungsstufe und editierbare Felder. Zeigt die App „Bitte als Kursleitung oder Administrator anmelden“, zunächst den richtigen Rollenlogin herstellen und erneut laden."
+  },
+  {
+    "id": "kapitel-18",
+    "title": "18. Korrigieren und dauerhaft speichern",
+    "group": "Kursleitung",
+    "text": "Eine eingereichte Beobachtung in der Kursleiterprüfung öffnen und das Foto sorgfältig prüfen. Je nach Befund die Bestimmungsstufe wählen und Gruppe, Familie, Gattung, Art, deutsche beziehungsweise englische Bezeichnung anpassen. Auch Fundort und Beobachtungsnotiz können geprüft und bearbeitet werden; die „Prüfnotiz“ dokumentiert die Begründung.\n„Korrektur speichern“ auswählen und die Rückmeldung mit der neuen Revision abwarten. Die korrigierten Angaben, das Foto und der „Prüfverlauf“ bleiben der Teambeobachtung zugeordnet. Die serverseitige Revision hilft, konkurrierende Änderungen zu erkennen.\nWenn der neue Name gespeichert erscheint, die Beobachtung bei Bedarf nach Neuladen erneut öffnen und kontrollieren. Eine Korrektur allein ist noch keine Freigabe. Solange eine Beobachtung freigegeben ist, ist die Schaltfläche „Korrektur speichern“ deaktiviert; für weitere Änderungen zunächst die Freigabe zurücknehmen."
+  },
+  {
+    "id": "kapitel-19",
+    "title": "19. Beobachtung freigeben und für Teams teilen",
+    "group": "Kursleitung",
+    "text": "Die geprüfte Beobachtung öffnen, Foto, Bestimmung, Fundort und Notiz kontrollieren. „Freigeben“ betätigen und die Sicherheitsfrage bestätigen. Die Aktion wird im Prüfverlauf erfasst; der Status wechselt zu „freigegeben“ und die Revision wird aktualisiert.\nFreigaben gelten innerhalb der betreffenden Exkursion. Angemeldete Schülerteams dieser Exkursion können die freigegebene Beobachtung unter „Freigegebene Teambeobachtungen“ nach „Freigaben laden“ sehen. Freigabe heißt: für die gemeinsame Unterrichtsnutzung sichtbar – nicht: in den Referenzatlas aufgenommen oder wissenschaftlich beglaubigt.\nNach einer Freigabe ist „Freigeben“ für den Eintrag deaktiviert, „Freigabe zurücknehmen“ dagegen verfügbar. Vor einer Freigabe besonders auf persönliche Informationen, Bildinhalte und die Bestimmungssicherheit achten."
+  },
+  {
+    "id": "kapitel-20",
+    "title": "20. Freigabe zurücknehmen und Prüfverlauf lesen",
+    "group": "Kursleitung",
+    "text": "Eine bereits freigegebene Beobachtung in der Kursleiterprüfung öffnen, „Freigabe zurücknehmen“ wählen und bestätigen. Die Freigabe entfällt, der Prüfverlauf bekommt einen weiteren Eintrag und die serverseitige Revision steigt. Die vorhandenen Korrekturen und das Beobachtungsfoto bleiben erhalten.\nDanach in einem Schülerteam derselben Exkursion unter „Freigegebene Teambeobachtungen“ auf „Freigaben laden“ gehen und kontrollieren, dass die zurückgenommene Beobachtung nicht mehr erscheint. Eine zuvor geladene Browseransicht kann bis zum Neuladen veraltet sein.\nDer Prüfverlauf nennt Zeit, handelnde Person und Aktion (beispielsweise Korrektur speichern, Freigabe oder Freigaberücknahme). Er dient zur Nachvollziehbarkeit, nicht als Ersatz für die fachliche Begründung in der Prüfnotiz."
+  },
+  {
+    "id": "kapitel-21",
+    "title": "21. Kursleitungs-Checkliste nach einer Exkursion",
+    "group": "Kursleitung",
+    "text": "1. Prüfen, ob alle Teams den korrekten Zugang hatten. 2. Jedes Team auf ausstehende Uploads hinweisen und die erfolgreiche Serversynchronisierung kontrollieren lassen. 3. In der Kursleiterprüfung die richtige Exkursion auswählen und die Beobachtungen laden.\n4. Fotos und Bestimmungssicherheit sichten; unklare Einträge bei Bedarf korrigieren und eine Prüfnotiz hinterlegen. 5. Korrekturen speichern und kontrollieren, dass sie nach Neuladen erhalten bleiben. 6. Nur geprüfte Beiträge freigeben; anschließend die gemeinsame Galerie aus einem Teamkonto kontrollieren.\n7. Falls nötig Freigaben zurücknehmen und die Sichtbarkeit erneut prüfen. 8. Teamfotos niemals mit Referenzatlasbildern verwechseln. 9. Offene Probleme mit Team, Beobachtung und sichtbarer Fehlermeldung dokumentieren."
+  },
+  {
+    "id": "kapitel-22",
+    "title": "22. Administration: Datensätze und Berechtigungen",
+    "group": "Administration",
+    "text": "Der Adminmodus dient der technischen und fachlichen Verwaltung. Vor Änderungen den richtigen Referenzdatensatz öffnen und den produktiven Stand sichern. Berechtigungen von Kursleitenden auf die vorgesehenen Datensätze und Funktionen begrenzen; Schülerteams verwenden ihre eigenen PIN-Zugänge.\nIm Datensatzbereich können vorhandene Datensätze geöffnet, neue angelegt und vorhandene – je nach Funktion – umbenannt, bearbeitet oder gespeichert werden. Änderungen an Gruppen, Organismenkarten, Bildern und Artenwissen müssen ausdrücklich im richtigen Datensatz gespeichert und nach anschließendem Neuladen geprüft werden.\nKursleiterkorrekturen an Teambeobachtungen erfolgen dagegen über die Kursleiterprüfung. Eine freigegebene Teambeobachtung wird dadurch nicht zu einer Referenzkarte. Vor Löschungen und Rechteänderungen den betroffenen Bereich und seine Folgen prüfen."
+  },
+  {
+    "id": "kapitel-23",
+    "title": "23. Import, Export, Bilder und Lernmaterialien",
+    "group": "Administration",
+    "text": "Im Administrationsbereich stehen Import- und Exportfunktionen für Datensätze, Bildbestände und Artenwissen zur Verfügung. Beim Einlesen von Artenbildern die erwarteten Dateinamensfelder mit #-getrennten Bestandteilen beachten. Nach dem Import Vollständigkeit, taxonomische Zuordnung und sichtbare Bildvorschauen prüfen.\nDie App unterstützt die getrennte Ablage von Original-/Unterrichtsbildern und Vorschaubildern. Für große Bestände gibt es Export- und Sicherungsfunktionen. Vor Bildkomprimierung die administrative Prüfung ausführen: die Funktion kann Sicherungsstände anlegen, Fortschritte protokollieren, unterbrochene Läufe fortsetzen und gesicherte Originale bei Bedarf wiederherstellen. Vor der Wiederherstellung eventuelle Konflikte beachten.\nDatensatzsicherungen, Artenlisten und Lernmaterialien geschützt und getrennt vom Produktivbestand aufbewahren. Ein lokal zwischengespeicherter Atlas ist keine vollständige Backupdatei des Servers."
+  },
+  {
+    "id": "kapitel-24",
+    "title": "24. Wartung, Cache und Veröffentlichung",
+    "group": "Administration",
+    "text": "Nach Anpassungen an App-Code oder Anleitung die neue Version lokal prüfen und anschließend regulär veröffentlichen. Der Service Worker speichert Teile der App für Offline-Nutzung; eine neue Cache-Version hilft, veraltete Anleitungsinhalte nach dem Update abzulösen. Bei Anzeigeproblemen App neu laden und kontrollieren, ob der aktuelle Stand aktiv ist.\nDas Projekt verwendet Netlify-Funktionen und serverseitige Datenspeicherung. Ein statisches Audit dokumentiert den lokalen Projektstand, belegt jedoch nicht allein einen aktuellen erfolgreichen Produktivdeploy, die Netlify-Umgebungsvariablen oder alle externen Datensätze. Solche Punkte sind getrennt im veröffentlichten System zu verifizieren.\nFür Projektänderungen den vereinbarten Ablauf nutzen: gezieltes Installationspaket, lokale Sicherungskopie, Testlauf, danach Veröffentlichung über den bestehenden GitHub-Desktop-/Netlify-Prozess. Vor dem Löschen von Browser-Caches immer nach ausstehenden Teambeobachtungen fragen."
+  },
+  {
+    "id": "kapitel-25",
+    "title": "25. Typische Probleme und passende Prüfungen",
+    "group": "Nachschlagewerk",
+    "text": "„Bitte als Kursleitung oder Administrator anmelden“: richtigen Rollenlogin durchführen, dann Exkursionen und Beobachtungen neu laden. „Team-Sitzung abgelaufen“: gültigen QR-/PIN-Zugang im Anmeldebereich erneuern. „Kein Team angemeldet“: Teamkontext unter „Exkursion & Teams“ prüfen.\nBeobachtung nur lokal sichtbar: Status der Warteschlange kontrollieren, Upload synchronisieren und anschließend Serverkopie laden. Foto fehlt: Bildverarbeitung und lokale Speicherung prüfen; bei einem Servereintrag Internetverbindung und Teamrechte kontrollieren. Offline-Bilder fehlen: richtige Referenzbibliothek vorher herunterladen und abgeschlossenen Offline-Test nachholen.\nBeobachtung nicht in der gemeinsamen Galerie: als passendes Team anmelden, „Freigaben laden“ wählen und überprüfen lassen, ob die Kursleitung freigegeben hat. Korrekturbutton deaktiviert: möglicherweise bereits freigegeben; für eine neue Korrektur zuerst Freigabe zurücknehmen. „Konflikt“ bei Änderungen: nicht blind mehrfach senden; zuerst Serverrevision und aktuelle Daten prüfen."
+  },
+  {
+    "id": "kapitel-26",
+    "title": "26. Begriffe und Abschlusschecklisten",
+    "group": "Nachschlagewerk",
+    "text": "REFERENZATLAS: geschützter Bestand an Organismenbildern und Informationen. TEAMBEOBACHTUNG: von einem Schülerteam erfasster Beitrag mit Foto und Bestimmung. LOKAL: auf dem aktuellen Gerät/Browserspeicher. SERVER: zentral abgelegter Datensatz. CACHE: lokaler Zwischenspeicher. SYNCHRONISIEREN: ausstehende Änderungen an den Server senden.\nREVISION: Versionsnummer einer Beobachtung; sie erhöht sich bei serverseitigen Änderungen. PRÜFNOTIZ: fachlicher Kommentar der Kursleitung zu einer Korrektur. FREIGEGEBEN: nach Prüfung für andere Teams derselben Exkursion gemeinsam sichtbar. FREIGABE ZURÜCKGENOMMEN: nicht mehr Teil der aktuellen gemeinsamen Galerie; vorhandene Prüfkorrekturen bleiben erhalten.\nVOR DER EXKURSION: Zugang, Team und Referenzdatensatz prüfen; Offline-Bibliothek laden; Flugmodus testen; Akku und Speicher kontrollieren. NACH DER EXKURSION: ausstehende Uploads synchronisieren, Serverkopien prüfen; dann Kursleiterprüfung und gegebenenfalls Freigaben durchführen. VOR GERÄTEWECHSEL: keine ausstehenden lokalen Beobachtungen zurücklassen.\nAusbaustufe 3  ·  17.12.2026   \\|   Seite"
+  }
+]

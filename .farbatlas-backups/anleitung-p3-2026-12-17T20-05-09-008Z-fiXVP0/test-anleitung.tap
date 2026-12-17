@@ -1,0 +1,16 @@
+✔ 26 nummerierte, einmalige Kapitel aus Handbuch Ausbaustufe 3 (0.536625ms)
+✔ alle Kapitelbereiche enthalten (0.323041ms)
+✔ Kursleiterprüfung, Korrektur und Freigabe ausdrücklich dokumentiert (0.080542ms)
+✔ Lokale Beobachtungen sind kein Serverupload (0.05025ms)
+✔ Altes Hilfe-Fenster bleibt erhalten (0.146041ms)
+✔ Anleitung enthält alle Kapitel und 5 Bereiche (0.668417ms)
+✔ Service Worker aktualisiert App-Cache ohne Änderung der Serveranfragen (0.055958ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 42.398
+

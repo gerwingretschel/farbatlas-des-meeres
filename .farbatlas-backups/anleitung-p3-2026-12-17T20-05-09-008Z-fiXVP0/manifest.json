@@ -1,0 +1,62 @@
+{
+  "package": "farbatlas-anleitung-p3",
+  "created": "2026-12-17T20:05:09.031Z",
+  "status": "success",
+  "files": [
+    {
+      "name": "index.html",
+      "sha256": "3eda2c3aca5c17f12943a9260a590bf55a4cdbb0d044e98ba242cbe03737b929"
+    },
+    {
+      "name": "farbatlas-sw.js",
+      "sha256": "92bc1692538cb14360be45ab78944e37c6927b3253a37202bec6378f238ae93b"
+    }
+  ],
+  "note": "Keine Anwendungsdaten, Netlify-Funktionen, .git-Dateien oder Artendatensätze geändert.",
+  "tests": {
+    "before": {
+      "tests": 222,
+      "pass": 210,
+      "fail": 12,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "failures": [
+        "0:1:Data-saver panel is placed after the access button stack",
+        "0:32:encrypted package carries dataset content, image variants and complete PDF files",
+        "0:34:directory picker is called before prompts, preserving transient user activation",
+        "0:35:download fallback creates an encrypted .farbatlas archive without plaintext metadata",
+        "0:37:encrypted archive import decrypts, uploads, publishes and performs atomic cleanup",
+        "0:38:failed export removes a newly created incomplete folder recursively",
+        "0:39:server metadata failure occurs before a target folder is created",
+        "0:80:application scripts are network-first so a deploy cannot keep stale v4/v5 code mixed",
+        "0:87:species previews show the brain icon only when knowledge contains text",
+        "0:88:clicking the brain icon opens the selected record knowledge",
+        "0:92:new browser module is included in direct, built and offline variants",
+        "0:150:opening fits page width and every page-change path requests the selected page head"
+      ]
+    },
+    "after": {
+      "tests": 222,
+      "pass": 210,
+      "fail": 12,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "failures": [
+        "0:1:Data-saver panel is placed after the access button stack",
+        "0:32:encrypted package carries dataset content, image variants and complete PDF files",
+        "0:34:directory picker is called before prompts, preserving transient user activation",
+        "0:35:download fallback creates an encrypted .farbatlas archive without plaintext metadata",
+        "0:37:encrypted archive import decrypts, uploads, publishes and performs atomic cleanup",
+        "0:38:failed export removes a newly created incomplete folder recursively",
+        "0:39:server metadata failure occurs before a target folder is created",
+        "0:80:application scripts are network-first so a deploy cannot keep stale v4/v5 code mixed",
+        "0:87:species previews show the brain icon only when knowledge contains text",
+        "0:88:clicking the brain icon opens the selected record knowledge",
+        "0:92:new browser module is included in direct, built and offline variants",
+        "0:150:opening fits page width and every page-change path requests the selected page head"
+      ]
+    }
+  }
+}

@@ -1,5 +1,5 @@
 /* Farbatlas: kleine App-Grundlage für vorbereitete Offline-Bibliotheken */
-const CACHE = 'farbatlas-app-shell-v15-photo-capture-date-1';
+const CACHE = 'farbatlas-app-shell-v15-photo-capture-date-1-anleitung-p3-20261217';
 const SHELL = [
   '/',
   '/index.html',
