@@ -115,6 +115,9 @@
     if(source){image.src=source;image.classList.remove('hidden');placeholder.classList.add('hidden');}
     else{image.removeAttribute('src');image.classList.add('hidden');placeholder.classList.remove('hidden');}
   }
+  function localRowsMissingFromServer(rows,serverIds){
+    return rows.filter(row=>(row.status==='synchronisiert'||row.status==='zu-löschen')&&!serverIds.has(row.id));
+  }
   function paginateQueue(rows,page){
     const pageCount=Math.ceil(rows.length/QUEUE_PAGE_SIZE);
     const currentPage=Math.max(0,Math.min(page,pageCount-1));
@@ -352,24 +355,31 @@
     try{
       await refreshIdentity();
       progress.textContent='Serverbeobachtungen werden abgerufen …';
-      const response=await request('observations-list'),observations=response.observations;let added=0;
+      const response=await request('observations-list'),observations=response.observations;let added=0,removed=0;
       const total=observations.length;
       if(total){progressBar.max=total;progressBar.value=0;progressBar.hidden=false;progress.textContent=`0 von ${total} geprüft …`;}
       else progress.textContent='Keine Teambeobachtungen am Server vorhanden.';
+      const serverIds=new Set(observations.map(item=>item.id));
+      const localRows=(await all(STORE)).filter(item=>item.scope===key());
+      const localIds=new Set(localRows.map(item=>item.id));
+      for(const row of localRowsMissingFromServer(localRows,serverIds)){
+        await remove(STORE,row.id);localIds.delete(row.id);removed++;
+      }
       for(let index=0;index<total;index++){
         const item=observations[index];
-        if(await get(STORE,item.id)){
+        if(localIds.has(item.id)){
           progressBar.value=index+1;progress.textContent=`${index+1} von ${total} geprüft · bereits lokal vorhanden`;
           continue;
         }
         progress.textContent=`Bild ${index+1} von ${total} wird geladen …`;
         const result=await request('observation-photo',{id:item.id});
-        await put(STORE,item.id,{...item,scope:key(),blob:decode(result.data),status:'synchronisiert',error:''});added++;
+        await put(STORE,item.id,{...item,scope:key(),blob:decode(result.data),status:'synchronisiert',error:''});localIds.add(item.id);added++;
         progressBar.value=index+1;progress.textContent=`${index+1} von ${total} geladen`;
       }
       await renderQueue();
-      if(total)progress.textContent=`${total} von ${total} geprüft · ${added} neu übernommen.`;
-      status(`${added} Teambeobachtung(en) zusätzlich lokal übernommen.`);
+      if(total)progress.textContent=`${total} von ${total} geprüft · ${added} neu übernommen · ${removed} veraltete lokale Kopie(n) entfernt.`;
+      else progress.textContent=`Keine Teambeobachtungen am Server vorhanden · ${removed} veraltete lokale Kopie(n) entfernt.`;
+      status(`${added} Teambeobachtung(en) neu übernommen; ${removed} nicht mehr vorhandene lokale Kopie(n) entfernt.`);
     }catch(error){
       progress.textContent=`Laden fehlgeschlagen: ${error.message}`;
       throw error;

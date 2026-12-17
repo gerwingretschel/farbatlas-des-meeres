@@ -167,6 +167,25 @@ test('Team observation gallery renders at most six previews per page and clamps 
  assert.match(src,/paging\.classList\.toggle\('hidden',page\.pageCount<=1\)/);
  assert.match(src,/id="studentQueuePaging" class="student-queue-paging hidden"/);
 });
+test('Server refresh removes only synced local rows missing from the server',()=>{
+ const start=src.indexOf('function localRowsMissingFromServer('),end=src.indexOf('function paginateQueue(',start);
+ const sandbox={};vm.createContext(sandbox);
+ vm.runInContext(`${src.slice(start,end)}globalThis.localRowsMissingFromServer=localRowsMissingFromServer;`,sandbox);
+ const rows=[
+  {id:'stale',status:'synchronisiert'},
+  {id:'deleted',status:'zu-löschen'},
+  {id:'pending',status:'bereit'},
+  {id:'failed',status:'Fehler'},
+  {id:'current',status:'synchronisiert'},
+  {id:'delete-current',status:'zu-löschen'}
+ ];
+ const missing=sandbox.localRowsMissingFromServer(rows,new Set(['current','delete-current']));
+ assert.deepEqual(Array.from(missing,row=>row.id),['stale','deleted']);
+ const loader=src.slice(src.indexOf('async function loadMyObservations()'),src.indexOf('function copyReferenceTaxonomy()'));
+ assert.match(loader,/item\.scope===key\(\)/);
+ assert.match(loader,/localRowsMissingFromServer\(localRows,serverIds\)/);
+ assert.match(loader,/veraltete lokale Kopie\(n\) entfernt/);
+});
 test('Loading server observations reports per-item progress directly below its button',()=>{
  const markup=src.match(/panel\.innerHTML=`([\s\S]*?)`;/)?.[1];
  const loader=src.slice(src.indexOf('async function loadMyObservations()'),src.indexOf('function copyReferenceTaxonomy()'));
