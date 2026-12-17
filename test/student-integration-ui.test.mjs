@@ -145,6 +145,10 @@ test('Opening the student workspace places its colored toggle bar at the top of 
  assert.match(src,/else if\(header\)header\.style\.removeProperty\('transform'\)/);
  assert.doesNotMatch(src,/header\.style\.position='static'/);
 });
+test('Touch scrolling remains available when a student comparison photo is touched',()=>{
+ assert.match(src,/\.student-compare img\{cursor:zoom-in;touch-action:pan-y/);
+ assert.match(src,/if\(event\.pointerType!=='touch'\)event\.preventDefault\(\);magnifiedSource=image/);
+});
 test('Fundort and Beschreiber are saved, editable and sent with observations',()=>{
  assert.match(src,/id="studentPlace"/);
  assert.match(src,/id="studentAuthor"/);
