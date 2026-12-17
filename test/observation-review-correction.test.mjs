@@ -130,6 +130,7 @@ test('freigegebene Teamfotos laden direkt und öffnen die vollständige Galerie 
   assert.deepEqual(Array.from(openedGallery.items,item=>item.id),[id,secondId]);
   assert.equal(openedGallery.selectedId,secondId);
   assert.equal(openedGallery.items[1].src,'data:image/jpeg;base64,/9j/3Q==');
+  assert.equal(openedGallery.items[1].teamName,'Grün');
   assert.match(doc.head.children[0].textContent,/repeat\(auto-fill,minmax\(110px,1fr\)\)/);
   assert.match(doc.head.children[0].textContent,/aspect-ratio:1/);
 });

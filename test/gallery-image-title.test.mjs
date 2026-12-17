@@ -60,6 +60,19 @@ test('large photo title escapes names before inserting them into markup', () => 
   assert.doesNotMatch(markup, /<script>/);
 });
 
+test('shared photo captions show only the German name and a separately colored team name', () => {
+  const markup = render({
+    de: 'Koralle',
+    genus: 'Corallium',
+    species: 'rubrum',
+    teamName: 'Blau',
+    src: '/shared.jpg',
+  });
+
+  assert.match(markup, /Koralle<span style="display:inline-block;margin-left:\.65em;color:#9be3d3[^"]*">Team Blau<\/span>/);
+  assert.doesNotMatch(markup, /Koralle - <i>Corallium rubrum<\/i>/);
+});
+
 test('large photo views use the same press-and-hold fullscreen magnifier behavior', () => {
   assert.match(index, /function setupAtlasMagnifier\(\)/);
   assert.match(index, /id='atlasMagnifier'/);

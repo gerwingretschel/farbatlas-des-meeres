@@ -158,7 +158,7 @@
   }
   function sharedGalleryItem(row){
     const taxonomy=row.taxonomy||{},hasGermanName=Boolean(String(taxonomy.de||'').trim());
-    return{id:row.id,src:state.photos.get(row.id),de:hasGermanName?taxonomy.de:displayTitle(row),
+    return{id:row.id,src:state.photos.get(row.id),de:hasGermanName?taxonomy.de:displayTitle(row),teamName:row.teamName||'',
       group:taxonomy.group||'',family:taxonomy.family||'',genus:hasGermanName?taxonomy.genus||'':'',
       species:hasGermanName?taxonomy.species||'':'',en:taxonomy.en||'',place:row.place||'',
       date:row.createdAt||'',author:row.teamName||'',original:row.id};
