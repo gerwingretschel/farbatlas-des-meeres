@@ -166,6 +166,7 @@ export default async req => {
         Object.assign(next,cleanObservationMetadata({
           place:body.place??item.data.place,
           author:body.author??item.data.author,
+          photoDate:body.photoDate??item.data.photoDate,
         }));
         next.description=cleanDescription(body.description);
         next.status='eingereicht';

@@ -57,7 +57,9 @@ test('JPEG and partial determination validation',()=>{
  assert.equal(cleanTaxonomy({level:'gruppe',group:'Fische',species:'Fake'}).species,'');
  assert.throws(()=>cleanTaxonomy({level:'art',group:'Fische',species:'cruentatus'}));
  assert.equal(cleanTaxonomy({level:'unbestimmt',species:'Fake'}).species,'Fake');
- assert.deepEqual(cleanObservationMetadata({place:'  Kvarner Bucht  ',author:'Team Blau'}),{place:'Kvarner Bucht',author:'Team Blau'});
+ assert.deepEqual(cleanObservationMetadata({place:'  Kvarner Bucht  ',author:'Team Blau'}),{place:'Kvarner Bucht',author:'Team Blau',photoDate:''});
+ assert.equal(cleanObservationMetadata({photoDate:'2026-02-28'}).photoDate,'2026-02-28');
+ assert.throws(()=>cleanObservationMetadata({photoDate:'2026-02-30'}));
  assert.throws(()=>cleanObservationMetadata({place:'<script>'}));
 });
 test('reference list and image are read-only and scoped to team',async()=>{
@@ -69,7 +71,7 @@ test('reference list and image are read-only and scoped to team',async()=>{
  assert.equal((await api('student-reference-list',{},admin)).status,403);
 });
 test('create, idempotent retry, team separation, image and revision conflict',async()=>{
- assert.equal((await api('observation-create',{id:obsId,photo:photo(),taxonomy:taxon,place:'Kvarner Bucht',author:'Team Blau'})).status,201);
+ assert.equal((await api('observation-create',{id:obsId,photo:photo(),taxonomy:taxon,place:'Kvarner Bucht',author:'Team Blau',photoDate:'2026-12-14'})).status,201);
  const repeat=await api('observation-create',{id:obsId,photo:photo(),taxonomy:taxon});assert.equal(repeat.status,200);assert.equal(repeat.body.duplicate,true);
  const foreign=await api('observation-create',{id:obsId,photo:photo(),taxonomy:taxon},t2);assert.equal(foreign.status,403);
  const own=await api('observations-list');assert.equal(own.body.observations.length,1);assert.equal(own.body.observations[0].teamName,'Krabben');assert.equal(own.body.observations[0].place,'Kvarner Bucht');assert.equal(own.body.observations[0].author,'Team Blau');
@@ -77,17 +79,18 @@ test('create, idempotent retry, team separation, image and revision conflict',as
  assert.equal((await api('observation-photo',{id:obsId},t2)).status,403);
  assert.equal((await api('observation-photo',{id:obsId})).body.data,photo());
  const updated=await api('observation-update',{id:obsId,expectedRevision:1,taxonomy:{level:'gattung',group:'Fische',family:'Gobiidae',genus:'Gobius'},place:'Pula',author:'Team Rot',description:'Abbildung verglichen'});
- assert.equal(updated.status,200);assert.equal(updated.body.observation.taxonomy.species,'');assert.equal(updated.body.observation.place,'Pula');assert.equal(updated.body.observation.author,'Team Rot');
+ assert.equal(updated.status,200);assert.equal(updated.body.observation.taxonomy.species,'');assert.equal(updated.body.observation.place,'Pula');assert.equal(updated.body.observation.author,'Team Rot');assert.equal(updated.body.observation.photoDate,'2026-12-14');
  assert.equal((await api('observation-update',{id:obsId,expectedRevision:1,taxonomy:taxon})).status,409);
  assert.equal((await api('observation-delete',{id:obsId,expectedRevision:2},t2)).status,403);
  assert.equal((await api('observation-delete',{id:obsId,expectedRevision:2})).status,200);
  assert.equal((await api('observation-delete',{id:obsId,expectedRevision:2})).status,404);
  assert.equal((await api('observations-list')).body.observations.length,0);
  const groupId=crypto.randomUUID();
- assert.equal((await api('observation-create',{id:groupId,photo:photo(),taxonomy:{level:'gruppe',group:'Fische',de:'Rotmaulgrundel'}})).status,201);
+ assert.equal((await api('observation-create',{id:groupId,photo:photo(),taxonomy:{level:'gruppe',group:'Fische',de:'Rotmaulgrundel'},photoDate:'2026-12-15'})).status,201);
  const savedGroupObservation=(await api('observations-list')).body.observations.find(item=>item.id===groupId);
  assert.equal(savedGroupObservation.taxonomy.group,'Fische');
  assert.equal(savedGroupObservation.taxonomy.de,'Rotmaulgrundel');
+ assert.equal(savedGroupObservation.photoDate,'2026-12-15');
  const unknownId=crypto.randomUUID();
  assert.equal((await api('observation-create',{id:unknownId,photo:photo(),taxonomy:{level:'unbestimmt',group:'Lippfische',de:'Grauer Lippfisch'}})).status,201);
  const savedUnknownObservation=(await api('observations-list')).body.observations.find(item=>item.id===unknownId);

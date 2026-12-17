@@ -26,6 +26,8 @@ test('Unattended student workspace offers a shortcut to team sign-in',()=>{
 });
 test('Service worker caches new client code and never intercepts /api',()=>{
  assert.match(sw,/['"]\/student-workspace\.js['"]/);
+ assert.match(sw,/['"]\/photo-date-utils\.js['"]/);
+ assert.ok(index.indexOf('<script src="/photo-date-utils.js"></script>')<index.indexOf('<script src="/student-workspace.js"></script>'));
  assert.match(sw,/url\.pathname\.startsWith\('\/api\/'\)/);
  assert.match(installer,/student-workspace\.js/);
 });

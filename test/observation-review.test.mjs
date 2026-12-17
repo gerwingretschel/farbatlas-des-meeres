@@ -40,12 +40,14 @@ await getStore('farbatlas-excursions-v1').setJSON('excursion-'+otherExc,{id:othe
 await getStore('farbatlas-course-leaders-v1').setJSON(userKey('lehrkraft'),{username:'lehrkraft',active:true,tokenVersion:2,datasets:['Meeresschule']});
 await getStore('farbatlas-course-leaders-v1').setJSON(userKey('andere'),{username:'andere',active:true,tokenVersion:2,datasets:['Andere']});
 for(const [index,obsId] of [id,id2].entries()){
-  const o={id:obsId,excursionId:excursion,teamId:team,teamName:'Krabben',revision:1,status:'eingereicht',taxonomy:tax,place:'Pula',author:'Mia',description:'Eingereicht',photoHash:'a'.repeat(64),photoBytes:300,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+  const o={id:obsId,excursionId:excursion,teamId:team,teamName:'Krabben',revision:1,status:'eingereicht',taxonomy:tax,place:'Pula',author:'Mia',description:'Eingereicht',photoHash:'a'.repeat(64),photoBytes:300,photoDate:'2026-12-15',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
   await getStore('farbatlas-student-observations-v1').setJSON(observationKey(excursion,obsId),o);
   await getStore('farbatlas-student-photos-v1').set(photoKey(excursion,team,obsId,o.photoHash),Buffer.from([255,216,255,217]));
 }
 test('scoped list, pagination and private photo access',async()=>{
-  assert.equal((await api('review-list')).body.observations.length,2);
+  const reviewList=await api('review-list');
+  assert.equal(reviewList.body.observations.length,2);
+  assert.equal(reviewList.body.observations.find(item=>item.id===id).photoDate,'2026-12-15');
   assert.equal((await api('review-list',{},student)).status,403);
   assert.equal((await api('review-list',{},outsider)).status,403);
   assert.equal((await api('review-list',{excursionId:otherExc})).status,403);
@@ -63,6 +65,7 @@ test('correction is private, release shares corrected data and photo, withdrawal
   const released=await api('review-approve',{id,expectedRevision:2});assert.equal(released.status,200);
   const shared=await api('shared-list',{},otherStudent);assert.equal(shared.body.observations.length,1);
   assert.equal(shared.body.observations[0].taxonomy.level,'gattung');assert.equal(shared.body.observations[0].place,'Riff');
+  assert.equal(shared.body.observations[0].photoDate,'2026-12-15');
   assert.ok(!('original' in shared.body.observations[0]));assert.ok(!('review' in shared.body.observations[0]));
   assert.equal((await api('shared-photo',{id},otherStudent)).status,200);
   assert.equal((await api('review-save',{id,expectedRevision:3,taxonomy})).status,409);

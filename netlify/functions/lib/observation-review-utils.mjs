@@ -19,6 +19,7 @@ export function effectiveObservation(item) {
     taxonomy:isReleased ? review.taxonomy : item.taxonomy,
     place:isReleased ? review.place : (item.place || ''),
     description:isReleased ? review.description : (item.description || ''),
+    photoDate:item.photoDate||'',
     reviewStatus:review?.status || 'offen',
     reviewedAt:review?.updatedAt || null,
     photoBytes:item.photoBytes

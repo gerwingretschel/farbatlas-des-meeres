@@ -26,9 +26,16 @@ export function cleanTaxonomy(data = {}) {
     confidence: ['unsicher','wahrscheinlich','sicher'].includes(data.confidence) ? data.confidence : 'unsicher' };
 }
 export function cleanObservationMetadata(data = {}) {
+  const photoDate = String(data.photoDate ?? '').trim();
+  const match = photoDate ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(photoDate) : null;
+  const year=Number(match?.[1]),month=Number(match?.[2]),day=Number(match?.[3]);
+  const leap=year%4===0&&(year%100!==0||year%400===0);
+  const days=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31];
+  if(photoDate&&(!match||month<1||month>12||day<1||day>days[month-1]))throw new ExcursionError('Aufnahmedatum ungültig.');
   return {
     place: taxonField(data.place, 'Fundort'),
     author: taxonField(data.author, 'Beschreiber'),
+    photoDate,
   };
 }
 export function validatePhoto(data) {
@@ -42,7 +49,7 @@ export function validatePhoto(data) {
 export const checksum = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 export const publicObservation = item => ({id:item.id,excursionId:item.excursionId,teamId:item.teamId,teamName:item.teamName,
   createdAt:item.createdAt,updatedAt:item.updatedAt,revision:item.revision,status:item.status,taxonomy:item.taxonomy,
-  place:item.place||'',author:item.author||'',description:item.description,photoBytes:item.photoBytes});
+  place:item.place||'',author:item.author||'',description:item.description,photoDate:item.photoDate||'',photoBytes:item.photoBytes});
 export function cleanDescription(value) {
   const text = String(value || '').trim();
   if (text.length > 500 || /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(text)) throw new ExcursionError('Notiz darf höchstens 500 Zeichen haben.');

@@ -4,7 +4,7 @@
   const $ = s => document.querySelector(s);
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const token=()=>sessionStorage.getItem('farbatlasStudentTeamV1')||'';
-  const state={identity:null,items:[],references:[],selected:-1,busy:false,referenceCacheBusy:false,urls:new Set(),scope:'',referenceIndex:0,currentReference:null,referenceLoadId:0,referenceObjectUrl:'',draftPhoto:null,queuePage:0};
+  const state={identity:null,items:[],references:[],selected:-1,busy:false,referenceCacheBusy:false,urls:new Set(),scope:'',referenceIndex:0,currentReference:null,referenceLoadId:0,referenceObjectUrl:'',draftPhoto:null,draftPhotoDate:'',queuePage:0};
   const protectedPhotoSelector='#content .photo img,#modalContent .gallery-stage img.full,#learnContent .learn img,#studentOwn,.student-card img,#studentReference,#studentMagnifier img,#atlasMagnifier img';
   ['contextmenu','dragstart'].forEach(type=>document.addEventListener(type,event=>{
     if(event.target?.closest?.(protectedPhotoSelector))event.preventDefault();
@@ -29,6 +29,11 @@
   const all=store=>transact(store,'readonly',o=>o.getAll());
   const status=(s,error=false)=>{const el=$('#studentStatus');if(el){el.textContent=s;el.style.color=error?'#9d2929':'#145e48';}};
   const syncProgress=(s,error=false)=>{const el=$('#studentSyncProgress');if(el){el.textContent=s;el.style.color=error?'#9d2929':'#145e48';}status(s,error);};
+  async function photoCaptureDate(file){
+    const readDate=window.FarbatlasPhotoMetadata?.readCaptureDate;
+    if(typeof readDate!=='function')throw new Error('Fotodatums-Erkennung ist nicht verfügbar.');
+    return readDate(file);
+  }
   function memberDisplayName(member){
     if(typeof member?.name==='string')return member.name;
     const initial=String(member?.lastInitial||''),suffix=initial&&/^\p{L}$/u.test(initial)?`${initial}.`:initial;
@@ -123,7 +128,7 @@
     const currentPage=Math.max(0,Math.min(page,pageCount-1));
     return{pageCount,currentPage,rows:rows.slice(currentPage*QUEUE_PAGE_SIZE,(currentPage+1)*QUEUE_PAGE_SIZE)};
   }
-  function clearFields({keepPhoto=false}={}){setTaxonomy({});$('#studentPlace').value='';$('#studentAuthor').value='';$('#studentNote').value='';$('#studentFile').value='';if(!keepPhoto){state.draftPhoto=null;setOwnPhoto();}}
+  function clearFields({keepPhoto=false}={}){setTaxonomy({});$('#studentPlace').value='';$('#studentAuthor').value='';$('#studentNote').value='';$('#studentFile').value='';if(!keepPhoto){state.draftPhoto=null;state.draftPhotoDate='';setOwnPhoto();}}
   async function renderQueue(){
     const rows=(await all(STORE)).filter(x=>x.scope===key());
     state.items=rows;
@@ -145,7 +150,7 @@
       const card=document.createElement('article');card.className='student-card';card.classList.toggle('student-card-deletion-pending',deletionPending);
       const img=document.createElement('img');img.src=urlFor(row.blob);img.alt='Teambeobachtung';
       const actions=document.createElement('div');actions.className='student-card-actions';
-      const use=document.createElement('button');use.type='button';use.className='student-card-action student-card-edit';use.textContent='✎';use.title='Bestimmung bearbeiten';use.setAttribute('aria-label','Bestimmung bearbeiten');use.onclick=()=>{state.selected=rows.findIndex(x=>x.id===row.id);$('#studentEditId').value=row.id;$('#studentFile').value='';state.draftPhoto=row.blob;setTaxonomy(row.taxonomy);$('#studentPlace').value=row.place||'';$('#studentAuthor').value=row.author||'';$('#studentNote').value=row.description||'';setOwnPhoto(urlFor(row.blob));status('Bestimmung bearbeiten und lokal speichern.');const image=$('#studentOwn'),scrollToImage=()=>image.scrollIntoView({behavior:'smooth',block:'center'});const ready=typeof image.decode==='function'?image.decode():Promise.resolve();ready.then(scrollToImage).catch(error=>{status(`Eigenes Foto konnte nicht geladen werden: ${error.message}`,true);scrollToImage();});};
+      const use=document.createElement('button');use.type='button';use.className='student-card-action student-card-edit';use.textContent='✎';use.title='Bestimmung bearbeiten';use.setAttribute('aria-label','Bestimmung bearbeiten');use.onclick=()=>{state.selected=rows.findIndex(x=>x.id===row.id);$('#studentEditId').value=row.id;$('#studentFile').value='';state.draftPhoto=row.blob;state.draftPhotoDate=row.photoDate||'';setTaxonomy(row.taxonomy);$('#studentPlace').value=row.place||'';$('#studentAuthor').value=row.author||'';$('#studentNote').value=row.description||'';setOwnPhoto(urlFor(row.blob));status('Bestimmung bearbeiten und lokal speichern.');const image=$('#studentOwn'),scrollToImage=()=>image.scrollIntoView({behavior:'smooth',block:'center'});const ready=typeof image.decode==='function'?image.decode():Promise.resolve();ready.then(scrollToImage).catch(error=>{status(`Eigenes Foto konnte nicht geladen werden: ${error.message}`,true);scrollToImage();});};
       const del=document.createElement('button');del.type='button';del.className='student-card-action student-card-delete';del.textContent='🗑';del.title='Beobachtung entfernen';del.setAttribute('aria-label','Beobachtung entfernen');del.onclick=()=>safe(async()=>{const warning=row.revision?'\n\nACHTUNG - nach einer Synchronisation wird das Bild auch vom Server endgültig gelöscht':'';if(!await window.FarbatlasDialogs.confirm(`Diese Beobachtung entfernen?${warning}`))return;
         if(row.revision){await put(STORE,row.id,{...row,status:'zu-löschen',error:''});}
         else await remove(STORE,row.id);
@@ -176,8 +181,10 @@
     status('Foto wird lokal komprimiert und gesichert …');
     const blob=file?await compress(file):previous?.blob||state.draftPhoto;
     state.draftPhoto=blob;
+    const photoDate=previous?(previous.photoDate||''):file?await photoCaptureDate(file):(state.draftPhotoDate||'');
+    state.draftPhotoDate=photoDate;
     const taxonomy=chosenTaxonomy();const now=new Date().toISOString();
-    const item={id:previous?.id||id(),scope:key(),createdAt:previous?.createdAt||now,blob,taxonomy,place:$('#studentPlace').value.trim().slice(0,100),author:$('#studentAuthor').value.trim().slice(0,100),description:$('#studentNote').value.trim().slice(0,500),revision:previous?.revision||0,status:previous?.revision?'geändert':'bereit',error:''};
+    const item={id:previous?.id||id(),scope:key(),createdAt:previous?.createdAt||now,photoDate,blob,taxonomy,place:$('#studentPlace').value.trim().slice(0,100),author:$('#studentAuthor').value.trim().slice(0,100),description:$('#studentNote').value.trim().slice(0,500),revision:previous?.revision||0,status:previous?.revision?'geändert':'bereit',error:''};
     if(!taxonomy.level)taxonomy.level='unbestimmt';
     const required={gruppe:['group'],familie:['group','family'],gattung:['group','family','genus'],art:['group','family','genus','species']}[taxonomy.level]||[];
     if(required.some(k=>!taxonomy[k]))throw new Error('Bitte alle Felder der gewählten Bestimmungsstufe ausfüllen.');
@@ -216,8 +223,8 @@
           continue;
         }
         try {
-          const result=row.revision ? await request('observation-update',{id:row.id,expectedRevision:row.revision,taxonomy:row.taxonomy,place:row.place,author:row.author,description:row.description})
-            : await request('observation-create',{id:row.id,photo:await encode(row.blob),taxonomy:row.taxonomy,place:row.place,author:row.author,description:row.description});
+          const result=row.revision ? await request('observation-update',{id:row.id,expectedRevision:row.revision,taxonomy:row.taxonomy,place:row.place,author:row.author,description:row.description,photoDate:row.photoDate})
+            : await request('observation-create',{id:row.id,photo:await encode(row.blob),taxonomy:row.taxonomy,place:row.place,author:row.author,description:row.description,photoDate:row.photoDate});
           await put(STORE,row.id,{...row,revision:result.observation.revision,status:'synchronisiert',error:''});done++;
           syncProgress(`${index+1}/${rows.length}: „${label}“ übertragen; lokale Kopie bleibt erhalten.`);
         } catch(error){failed++;await put(STORE,row.id,{...row,status:error.status===409?'Konflikt':'Fehler',error:error.message});syncProgress(`${index+1}/${rows.length}: „${label}“ fehlgeschlagen: ${error.message}`,true);if(error.status===401||error.status===403)break;}
