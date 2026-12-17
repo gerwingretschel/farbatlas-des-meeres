@@ -131,11 +131,14 @@ test('Student workspace shows colored excursion/team identity, team details and 
  assert.ok(markup.indexOf('id="studentStatus"')>markup.indexOf('id="studentIdentity"'));
  assert.match(markup,/id="studentTeamInfo" class="student-team-info"/);
  assert.match(markup,/id="studentTeamMembers"/);
- assert.match(src,/teamLink\.textContent=identity\.team\.name/);
+ assert.match(src,/document\.createTextNode\(`\$\{identity\.excursion\.title\} · Team `\)/);
+ assert.match(src,/infoIcon\.textContent='ⓘ'/);
+ assert.match(src,/teamLink\.append\(document\.createTextNode\(identity\.team\.name\+' '\)\)/);
  assert.match(src,/request\('observations-list'\)/);
  assert.match(markup,/id="studentSync"[\s\S]*?id="studentLoadMy"[^>]*>Teambeobachtungen vom Server laden/);
  assert.ok(markup.indexOf('id="studentLoadMy"')<markup.indexOf('class="student-queue-summary"'));
- assert.match(src,/\.student-queue-summary\{display:grid;gap:2px;line-height:1\.3\}/);
+ assert.match(src,/\.student-queue-summary\{display:grid;gap:2px;margin:6px 0;line-height:1\.3\}/);
+ assert.match(src,/\.student-team-link\{[^}]*text-decoration:none/);
 });
 test('Fundort and Beschreiber are saved, editable and sent with observations',()=>{
  assert.match(src,/id="studentPlace"/);
