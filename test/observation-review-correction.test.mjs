@@ -76,7 +76,7 @@ function node(id=''){
 function setupDom(withCourseToggle=false){
   const ids=['reviewLoadExc','reviewLoad','reviewExc','reviewList','reviewPaging','reviewPrev','reviewNext','reviewPageInfo','reviewDetail','reviewTitle','reviewMeta','reviewOriginal',
     'reviewPhoto','reviewLevel','reviewFields','reviewPlace','reviewDescription','reviewNote','reviewApprove','reviewWithdraw',
-    'reviewSave','reviewSaveStatus','reviewHistory','reviewStatus','sharedLoad','sharedSort','sharedTeamControl','sharedTeam','sharedSearch','sharedList','sharedPaging','sharedPrev','sharedNext','sharedPageInfo','sharedStatus'];
+    'reviewSave','reviewSaveStatus','reviewHistory','reviewStatus','sharedLoad','sharedExcursionControl','sharedExcursion','sharedSort','sharedTeamControl','sharedTeam','sharedSearch','sharedList','sharedPaging','sharedPrev','sharedNext','sharedPageInfo','sharedStatus'];
   const map=new Map(ids.map(k=>['#'+k,node(k)]));
   map.get('#sharedSort').value='release';map.get('#sharedTeamControl').hidden=true;
   for(const k of ['group','family','genus','species','de','en'])map.set('#review-'+k,node('review-'+k));
@@ -319,4 +319,27 @@ test('Freigaben lassen sich nach Freigabezeit, Team und Erstellungstag ordnen; S
   assert.match(map.get('#sharedList').children[0].children[1].children[0]['aria-label'],/Seestern/);
   assert.match(map.get('#sharedList').children[2].children[1].children[0]['aria-label'],/Koralle/);
   assert.match(map.get('#sharedList').children[4].children[1].children[0]['aria-label'],/Datum ohne EXIF/);
+});
+
+test('Kursleitung kann freigegebene Teambeobachtungen ohne Team-Anmeldung laden',async()=>{
+  const {map,doc}=setupDom();
+  const row={...publicReviewItem(original),reviewStatus:'freigegeben',teamName:'Blau',reviewedAt:'2026-12-17T12:00:00Z'};
+  const calls=[];
+  const fetch=async(url,options)=>{
+    const body=JSON.parse(options.body);calls.push({url,body,authorization:options.headers.authorization});
+    if(body.action==='excursion-list')return{ok:true,json:async()=>({excursions:[{id:exc,title:'Jan2027',datasetName:'Rotes Meer'}]})};
+    if(body.action==='shared-list')return{ok:true,json:async()=>({observations:[row]})};
+    if(body.action==='shared-photo')return{ok:true,json:async()=>({data:'/9j/2Q=='})};
+    throw Error('unexpected '+body.action);
+  };
+  const client=await fs.readFile(path.join(here,'../observation-review-client.js'),'utf8');
+  vm.runInNewContext(client,{document:doc,window:{addEventListener(){}},sessionStorage:{getItem:key=>key==='farbatlasCourseTokenV1'?'leader-token':null},fetch,console},{filename:'observation-review-client.js'});
+  doc.onReady();
+  assert.equal(map.get('#sharedExcursionControl').hidden,false);
+  await map.get('#sharedLoad').onclick();
+  assert.ok(calls.some(call=>call.url==='/api/excursions'&&call.body.action==='excursion-list'&&call.authorization==='Bearer leader-token'));
+  assert.ok(calls.some(call=>call.body.action==='shared-list'&&call.body.excursionId===exc));
+  assert.equal(map.get('#sharedExcursion').value,exc);
+  assert.equal(map.get('#sharedList').children.length,1);
+  assert.equal(map.get('#sharedList').children[0].children[0].src,'data:image/jpeg;base64,/9j/2Q==');
 });
