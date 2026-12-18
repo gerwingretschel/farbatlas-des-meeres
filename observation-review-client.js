@@ -30,7 +30,7 @@
       <div id="reviewFields" class="review-fields"></div><label>Fundort <input id="reviewPlace" maxlength="100"></label>
       <label>Beobachtungsnotiz <textarea id="reviewDescription" maxlength="500" rows="2"></textarea></label>
       <label>Prüfnotiz <textarea id="reviewNote" maxlength="500" rows="2" placeholder="Begründung / Korrekturhinweis"></textarea></label>
-      <div class="review-actions"><button id="reviewSave" class="btn">Korrektur speichern</button><button id="reviewApprove" class="btn good">Freigeben</button><button id="reviewWithdraw" class="btn bad">Freigabe zurücknehmen</button></div><p id="reviewHistory"></p></div></div></div>`;
+      <div class="review-actions"><span class="review-save-action" style="display:grid;gap:4px"><button id="reviewSave" class="btn">Korrektur speichern</button><span id="reviewSaveStatus" role="status" aria-live="polite"></span></span><button id="reviewApprove" class="btn good">Freigeben</button><button id="reviewWithdraw" class="btn bad">Freigabe zurücknehmen</button></div><p id="reviewHistory"></p></div></div></div>`;
     const sharedButton=document.createElement('button');sharedButton.id='sharedToggle';sharedButton.type='button';sharedButton.className='access-toggle';sharedButton.style.background='#257b70';sharedButton.textContent='🌊 Freigegebene Teambeobachtungen';
     const sharedPanel=document.createElement('section');sharedPanel.id='sharedPanel';sharedPanel.className='access-panel hidden';
     sharedPanel.innerHTML=`<div class="access-card review-workspace"><h3>Gemeinsame Teambeobachtungen</h3><p>Nur von der Kursleitung freigegebene Beobachtungen derselben Exkursion. Keine Änderung am Referenzatlas.</p>
@@ -43,7 +43,7 @@
     $('#reviewLoadExc').onclick=()=>safe(loadExcursions);$('#reviewLoad').onclick=()=>safe(loadReviews);
     $('#reviewPrev').onclick=()=>changeReviewPage(-1);$('#reviewNext').onclick=()=>changeReviewPage(1);
     $('#reviewExc').onchange=()=>{state.selected=$('#reviewExc').value;state.observations=[];state.selectedItem=null;state.reviewPage=0;state.reviewPhotos.clear();$('#reviewPhoto').removeAttribute('src');delete $('#reviewPhoto').dataset.observationKey;renderReviews();};
-    $('#reviewSave').onclick=()=>safe(()=>change('review-save'));$('#reviewApprove').onclick=()=>safe(()=>change('review-approve'));
+    $('#reviewSave').onclick=saveCorrection;$('#reviewApprove').onclick=()=>safe(()=>change('review-approve'));
     $('#reviewWithdraw').onclick=()=>safe(()=>change('review-withdraw'));$('#sharedLoad').onclick=()=>safe(loadShared,true);
     $('#sharedSort').value='release';$('#sharedTeamControl').hidden=true;$('#sharedSearch').value='';updateSharedTeamOptions();
     $('#sharedPrev').onclick=()=>changeSharedPage(-1);$('#sharedNext').onclick=()=>changeSharedPage(1);
@@ -53,6 +53,11 @@
     window.addEventListener('farbatlas:student-team-session',()=>{state.shared=[];state.sharedPage=0;state.selectedShared='';state.photos.clear();state.photoTiles.clear();updateSharedTeamOptions();renderShared();});
   }
   const safe=async fn=>{try{await fn();}catch(error){status(error.message,true);sharedStatus(error.message,true);}};
+  const correctionStatus=(message,error=false)=>{const el=$('#reviewSaveStatus');if(el){el.textContent=message;el.style.color=error?'#aa2b2b':'#176646';}};
+  async function saveCorrection(){
+    correctionStatus('');
+    try{await change('review-save');}catch(error){correctionStatus(error.message,true);}
+  }
   async function loadExcursions(){
     const token=leaderToken();if(!token)throw new Error('Kursleiter- oder Admin-Anmeldung erforderlich.');
     const response=await api('/api/excursions','excursion-list',token);
@@ -178,7 +183,9 @@
     const change={excursionId:o.excursionId,id:o.id,expectedRevision:o.revision,taxonomy:t,place:$('#reviewPlace').value,description:$('#reviewDescription').value,note:$('#reviewNote').value};
     const result=await request(action,change);state.selectedItem=result.observation;
     state.observations=state.observations.map(row=>row.id===result.observation.id?result.observation:row);
-    renderReviews();status(`Aktion ${action} gespeichert, Revision ${result.observation.revision}.`);
+    renderReviews();
+    if(action==='review-save')correctionStatus(`Korrektur gespeichert (Revision ${result.observation.revision}).`);
+    else status(`Aktion ${action} gespeichert, Revision ${result.observation.revision}.`);
     if($('#reviewPhoto').hidden)showPhoto(result.observation).catch(error=>status('Änderung gespeichert, Foto kann nicht geladen werden: '+error.message,true));
   }
   async function studentExcursion(){

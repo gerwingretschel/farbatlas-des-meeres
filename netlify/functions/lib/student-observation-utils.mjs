@@ -15,12 +15,12 @@ const taxonField = (value, label) => {
   if (v.length > 100 || /[\x00-\x1f\x7f<>]/.test(v)) throw new ExcursionError(`${label}: ungültiger Wert.`);
   return v;
 };
-export function cleanTaxonomy(data = {}) {
+export function cleanTaxonomy(data = {}, { allowIncomplete = false } = {}) {
   const level = data.level || 'unbestimmt';
   if (!['unbestimmt', 'gruppe', 'familie', 'gattung', 'art'].includes(level)) throw new ExcursionError('Ungültige Bestimmungsstufe.');
   const candidate = Object.fromEntries(['group','family','genus','species','de','en'].map(k => [k, taxonField(data[k], k)]));
   const required = {gruppe:['group'],familie:['group','family'],gattung:['group','family','genus'],art:['group','family','genus','species']}[level] || [];
-  if (required.some(k => !candidate[k])) throw new ExcursionError('Bestimmung unvollständig.');
+  if (!allowIncomplete && required.some(k => !candidate[k])) throw new ExcursionError('Bestimmung unvollständig.');
   const accepted = {unbestimmt:['group','family','genus','species','de','en'],gruppe:['group','de','en'],familie:['group','family','de','en'],gattung:['group','family','genus','de','en'],art:['group','family','genus','species','de','en']}[level];
   return { level, ...Object.fromEntries(Object.entries(candidate).map(([k,v])=>[k,accepted.includes(k) ? v : ''])),
     confidence: ['unsicher','wahrscheinlich','sicher'].includes(data.confidence) ? data.confidence : 'unsicher' };

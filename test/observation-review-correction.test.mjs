@@ -31,6 +31,14 @@ test('deutscher Name bleibt nach Korrektur, API-Serialisierung, Neuabruf und Fre
   assert.equal(withdrawn.review.taxonomy.de,'Koralle');
   assert.equal(withdrawn.review.history.length,3);
 });
+test('Korrektur kann mit fehlenden Pflichtfeldern der gewählten Bestimmungsstufe gespeichert werden',()=>{
+  const partial={level:'art',group:'Fische',family:'Gobiidae',genus:'Gobius',species:'',confidence:'wahrscheinlich'};
+  assert.equal(cleanReviewTaxonomy(partial).species,'');
+  assert.throws(()=>cleanTaxonomy(partial),/Bestimmung unvollständig/);
+  const stored=reviewChange(original,'review-save',{expectedRevision:1,taxonomy:partial},'Leitung');
+  assert.equal(stored.review.taxonomy.level,'art');
+  assert.equal(stored.review.taxonomy.species,'');
+});
 test('Schüler- und Prüfungstaxonomie validieren Namen bei grober Bestimmung',()=>{
   assert.equal(cleanTaxonomy(edited).de,'Koralle');
   assert.equal(cleanReviewTaxonomy(edited).de,'Koralle');
@@ -42,7 +50,8 @@ test('Schüler- und Prüfungstaxonomie validieren Namen bei grober Bestimmung',(
   assert.equal(cleanReviewTaxonomy({...edited,level:'unbestimmt'}).de,'Koralle');
   assert.throws(()=>cleanReviewTaxonomy({...edited,de:'<script>'}));
   assert.throws(()=>cleanReviewTaxonomy({...edited,de:'x'.repeat(101)}));
-  assert.throws(()=>cleanReviewTaxonomy({...edited,group:''}));
+  assert.equal(cleanReviewTaxonomy({...edited,group:''}).group,'');
+  assert.throws(()=>cleanTaxonomy({...edited,group:''}),/Bestimmung unvollständig/);
   assert.equal(cleanReviewTaxonomy({...edited,de:'  Koralle  '}).de,'Koralle');
 });
 function node(id=''){
@@ -58,7 +67,7 @@ function node(id=''){
 function setupDom(withCourseToggle=false){
   const ids=['reviewLoadExc','reviewLoad','reviewExc','reviewList','reviewPaging','reviewPrev','reviewNext','reviewPageInfo','reviewDetail','reviewTitle','reviewMeta','reviewOriginal',
     'reviewPhoto','reviewLevel','reviewFields','reviewPlace','reviewDescription','reviewNote','reviewApprove','reviewWithdraw',
-    'reviewSave','reviewHistory','reviewStatus','sharedLoad','sharedSort','sharedTeamControl','sharedTeam','sharedSearch','sharedList','sharedPaging','sharedPrev','sharedNext','sharedPageInfo','sharedStatus'];
+    'reviewSave','reviewSaveStatus','reviewHistory','reviewStatus','sharedLoad','sharedSort','sharedTeamControl','sharedTeam','sharedSearch','sharedList','sharedPaging','sharedPrev','sharedNext','sharedPageInfo','sharedStatus'];
   const map=new Map(ids.map(k=>['#'+k,node(k)]));
   map.get('#sharedSort').value='release';map.get('#sharedTeamControl').hidden=true;
   for(const k of ['group','family','genus','species','de','en'])map.set('#review-'+k,node('review-'+k));
@@ -88,12 +97,13 @@ test('Freigegebene Teambeobachtungen starten standardmäßig mit zuletzt freigeg
 });
 test('Browserfluss: Foto bleibt sofort nach Speichern, verständliche Einreichung, Name nach Laden',async()=>{
   const {map,doc}=setupDom();
-  let live={...structuredClone(original),taxonomy:cleanTaxonomy({level:'unbestimmt',group:'Lippfische',de:'Grauer Lippfisch'})},photoCalls=0;
+  let live={...structuredClone(original),taxonomy:cleanTaxonomy({level:'unbestimmt',group:'Lippfische',de:'Grauer Lippfisch'})},photoCalls=0,failSave=true;
   const fetch=async (url,options)=>{
     const body=JSON.parse(options.body);let result;
     if(body.action==='excursion-list')result={excursions:[{id:exc,title:'Jan2027',datasetName:'Rotes Meer'}]};
     else if(body.action==='review-list')result={observations:[publicReviewItem(live)]};
     else if(body.action==='shared-photo'){photoCalls++;result={data:'/9j/2Q=='};}
+    else if(body.action==='review-save'&&failSave){failSave=false;return{ok:false,json:async()=>({error:'Speichern fehlgeschlagen'})};}
     else if(body.action==='review-save'){live=reviewChange(live,body.action,body,'Kursleitung');result={observation:publicReviewItem(live)};}
     else throw Error('unexpected '+body.action);
     return {ok:true,json:async()=>result};
@@ -102,6 +112,8 @@ test('Browserfluss: Foto bleibt sofort nach Speichern, verständliche Einreichun
   const client=await fs.readFile(path.join(here,'../observation-review-client.js'),'utf8');
   vm.runInNewContext(client,{document:doc,window,sessionStorage:{getItem:()=> 'test-token'},fetch,console}, {filename:'observation-review-client.js'});
   doc.onReady();
+  await map.get('#reviewSave').onclick();
+  assert.match(map.get('#reviewSaveStatus').textContent,/Bitte eine Beobachtung auswählen/);
   await map.get('#reviewLoadExc').onclick();
   await map.get('#reviewLoad').onclick();
   await map.get('#reviewList').children[0].onclick();
@@ -116,6 +128,9 @@ test('Browserfluss: Foto bleibt sofort nach Speichern, verständliche Einreichun
   assert.ok(map.get('#reviewOriginal').textContent.includes('Fundort: Pula'));
   map.get('#reviewLevel').value='gruppe';map.get('#review-group').value='Nesseltiere (Cnidaria)';map.get('#review-de').value='Koralle';
   await map.get('#reviewSave').onclick();
+  assert.equal(map.get('#reviewSaveStatus').textContent,'Speichern fehlgeschlagen');
+  await map.get('#reviewSave').onclick();
+  assert.match(map.get('#reviewSaveStatus').textContent,/Korrektur gespeichert/);
   assert.equal(map.get('#reviewPhoto').hidden,false);
   assert.equal(photoCalls,1); // Kein unnötiges Neuladen des Bildes.
   assert.equal(map.get('#review-de').value,'Koralle');

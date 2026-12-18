@@ -28,7 +28,7 @@ const {userKey}=await import(pathToFileURL(path.join(temp,'lib/course-utils.mjs'
 const {photoKey,observationKey}=await import(pathToFileURL(path.join(temp,'lib/student-observation-utils.mjs')));
 process.env.SESSION_SECRET='P3 integration-testing secret above thirty-two chars!';
 const excursion='AAAAAAAAAAAA',otherExc='EEEEEEEEEEEE',team='BBBBBBBBBBBB',otherTeam='CCCCCCCCCCCC';
-const id=crypto.randomUUID(),id2=crypto.randomUUID(),tax={level:'art',group:'Fische',family:'Gobiidae',genus:'Gobius',species:'cruentatus',confidence:'unsicher'};
+const id=crypto.randomUUID(),id2=crypto.randomUUID(),id3=crypto.randomUUID(),tax={level:'art',group:'Fische',family:'Gobiidae',genus:'Gobius',species:'cruentatus',confidence:'unsicher'};
 function sign(claims){const payload=Buffer.from(JSON.stringify({...claims,exp:Date.now()+3600000})).toString('base64url');return payload+'.'+crypto.createHmac('sha256',process.env.SESSION_SECRET).update(payload).digest('base64url');}
 const leader=sign({role:'courseLeader',username:'lehrkraft',tokenVersion:2}),outsider=sign({role:'courseLeader',username:'andere',tokenVersion:2});
 const student=sign({role:'studentTeam',excursionId:excursion,teamId:team,tokenVersion:1});
@@ -39,14 +39,14 @@ await getStore('farbatlas-excursions-v1').setJSON('excursion-'+excursion,{id:exc
 await getStore('farbatlas-excursions-v1').setJSON('excursion-'+otherExc,{id:otherExc,title:'Andere',datasetName:'Andere',teams:[]});
 await getStore('farbatlas-course-leaders-v1').setJSON(userKey('lehrkraft'),{username:'lehrkraft',active:true,tokenVersion:2,datasets:['Meeresschule']});
 await getStore('farbatlas-course-leaders-v1').setJSON(userKey('andere'),{username:'andere',active:true,tokenVersion:2,datasets:['Andere']});
-for(const [index,obsId] of [id,id2].entries()){
+for(const [index,obsId] of [id,id2,id3].entries()){
   const o={id:obsId,excursionId:excursion,teamId:team,teamName:'Krabben',revision:1,status:'eingereicht',taxonomy:tax,place:'Pula',author:'Mia',description:'Eingereicht',photoHash:'a'.repeat(64),photoBytes:300,photoDate:'2026-12-15',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
   await getStore('farbatlas-student-observations-v1').setJSON(observationKey(excursion,obsId),o);
   await getStore('farbatlas-student-photos-v1').set(photoKey(excursion,team,obsId,o.photoHash),Buffer.from([255,216,255,217]));
 }
 test('scoped list, pagination and private photo access',async()=>{
   const reviewList=await api('review-list');
-  assert.equal(reviewList.body.observations.length,2);
+  assert.equal(reviewList.body.observations.length,3);
   assert.equal(reviewList.body.observations.find(item=>item.id===id).photoDate,'2026-12-15');
   assert.equal((await api('review-list',{},student)).status,403);
   assert.equal((await api('review-list',{},outsider)).status,403);
@@ -75,7 +75,9 @@ test('correction is private, release shares corrected data and photo, withdrawal
   assert.equal((await api('review-withdraw',{id,expectedRevision:4})).status,409);
 });
 test('revocation, no dataset writes, validation and malicious cross-team actions',async()=>{
-  assert.equal((await api('review-save',{id:id2,expectedRevision:1,taxonomy:{level:'art'}})).status,400);
+  const partial=await api('review-save',{id:id3,expectedRevision:1,taxonomy:{level:'art',group:'Fische',family:'Gobiidae',genus:'Gobius'}});
+  assert.equal(partial.status,200);assert.equal(partial.body.observation.review.taxonomy.species,'');
+  assert.equal((await api('review-save',{id:id3,expectedRevision:2,taxonomy:{level:'art',species:'x'.repeat(101)}})).status,400);
   assert.equal((await api('review-approve',{id:id2,expectedRevision:1},student)).status,403);
   assert.equal((await api('review-approve',{id:id2,expectedRevision:1},outsider)).status,403);
   await getStore('farbatlas-course-leaders-v1').setJSON(userKey('lehrkraft'),{username:'lehrkraft',active:false,tokenVersion:3,datasets:['Meeresschule']});

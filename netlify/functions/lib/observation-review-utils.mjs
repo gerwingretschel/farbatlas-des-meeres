@@ -2,7 +2,7 @@ import { ExcursionError } from './excursion-utils.mjs';
 import { cleanTaxonomy, cleanObservationMetadata, cleanDescription } from './student-observation-utils.mjs';
 // Prüfkorrekturen verwenden dieselbe Validierung und behalten optionale Namen bei grober Bestimmung.
 export function cleanReviewTaxonomy(data) {
-  return cleanTaxonomy(data);
+  return cleanTaxonomy(data, { allowIncomplete: true });
 }
 export function revisionMatches(item, expected) {
   if (!Number.isInteger(expected) || expected < 1 || item.revision !== expected) {
