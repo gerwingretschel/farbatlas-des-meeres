@@ -1,0 +1,68 @@
+{
+  "package": "p4-live-baseline-merge-2026-12-18",
+  "date": "2026-12-18T21:40:08.912Z",
+  "before": {
+    "tests": 228,
+    "passed": 216,
+    "failed": 12
+  },
+  "baselineIdentityFile": "baseline-before.json",
+  "baselineFailureIdentities": [
+    "test/access-panel-toggles.test.mjs :: Data-saver panel is placed after the access button stack [#1]",
+    "test/dataset-transfer-integration.test.mjs :: encrypted package carries dataset content, image variants and complete PDF files [#1]",
+    "test/dataset-transfer-reliability.test.mjs :: directory picker is called before prompts, preserving transient user activation [#1]",
+    "test/dataset-transfer-reliability.test.mjs :: download fallback creates an encrypted .farbatlas archive without plaintext metadata [#1]",
+    "test/dataset-transfer-reliability.test.mjs :: encrypted archive import decrypts, uploads, publishes and performs atomic cleanup [#1]",
+    "test/dataset-transfer-reliability.test.mjs :: failed export removes a newly created incomplete folder recursively [#1]",
+    "test/dataset-transfer-reliability.test.mjs :: server metadata failure occurs before a target folder is created [#1]",
+    "test/import-offline-merged.test.mjs :: application scripts are network-first so a deploy cannot keep stale v4/v5 code mixed [#1]",
+    "test/knowledge-preview.test.mjs :: species previews show the brain icon only when knowledge contains text [#1]",
+    "test/knowledge-preview.test.mjs :: clicking the brain icon opens the selected record knowledge [#1]",
+    "test/large-dataset-export.test.mjs :: new browser module is included in direct, built and offline variants [#1]",
+    "test/pdf-upload-progress-page-head.test.mjs :: opening fits page width and every page-change path requests the selected page head [#1]"
+  ],
+  "files": [
+    {
+      "path": "index.html",
+      "existed": true,
+      "beforeSha256": "dc24eeb9003dee3923edbb5045c387a8359e4c573cdd67adba3ee2bd656ca5d5",
+      "afterSha256": "a70a927743be7247fba1c394fc01166b02d7dd5c478e35a8aad58fb67003538b"
+    },
+    {
+      "path": "farbatlas-sw.js",
+      "existed": true,
+      "beforeSha256": "b904fb3bd6b26f668911ca249fbbe1fca12291891634a195c318662e565b09ed",
+      "afterSha256": "cde06e2f061a757bc389c8da415b6aa88536bd8123b1a39e61b437b059299874"
+    },
+    {
+      "path": "inject-v10.mjs",
+      "existed": true,
+      "beforeSha256": "4f446637430208b33f885c9f2c55227fc7d9a3b2dbefda988579b78c4ec6f7ef",
+      "afterSha256": "3e298c7c8fd57b34f5f95eaef4e7a6c7aefb9af43a0f3572dfbdc1558fbfafbf"
+    },
+    {
+      "path": "excursion-reports-client.js",
+      "existed": false,
+      "beforeSha256": null,
+      "afterSha256": "ca1e64ea8949a9de476b50ad71e3e073c0ccb8b41221f3bc746c6d1458edc7e7"
+    },
+    {
+      "path": "netlify/functions/excursion-reports.mjs",
+      "existed": false,
+      "beforeSha256": null,
+      "afterSha256": "ee54c02e969efc0f72051e0337b8a34402ad5625ccf59aece52b1b846ec78353"
+    },
+    {
+      "path": "netlify/functions/lib/excursion-report-utils.mjs",
+      "existed": false,
+      "beforeSha256": null,
+      "afterSha256": "95924cd9024d884980d161fdb3ef1dad28ba6ac5094ace6a3951b10c7b529370"
+    },
+    {
+      "path": "test/excursion-reports.test.mjs",
+      "existed": false,
+      "beforeSha256": null,
+      "afterSha256": "b78ec0b526bbbe5414cd7ca8793776d7b96b506afb45e4110df4371eccb820cf"
+    }
+  ]
+}

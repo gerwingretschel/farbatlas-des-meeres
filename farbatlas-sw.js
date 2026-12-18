@@ -1,5 +1,5 @@
 /* Farbatlas: kleine App-Grundlage für vorbereitete Offline-Bibliotheken */
-const CACHE = 'farbatlas-app-shell-v15-photo-capture-date-1-anleitung-p3-20261217';
+const CACHE = 'farbatlas-app-shell-v16-auswertungen-p4-20261218';
 const SHELL = [
   '/',
   '/index.html',
@@ -10,6 +10,7 @@ const SHELL = [
   '/photo-date-utils.js',
   '/student-workspace.js',
   '/observation-review-client.js',
+  '/excursion-reports-client.js',
   '/vendor/farbatlas-qr.js',
   '/image-compression-client.js',
   '/learning-materials-viewer.js',
@@ -52,7 +53,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  const isApplicationCode = ['/excursions-client.js', '/photo-date-utils.js', '/student-workspace.js', '/observation-review-client.js', '/vendor/farbatlas-qr.js', '/menu-icons.js', '/v10-client.js', '/course-leader-client.js', '/image-compression-client.js', '/learning-materials-viewer.js', '/learning-materials-client.js', '/dataset-transfer-client.js', '/learning-materials.css', '/vendor/pdfjs/pdf.mjs', '/vendor/pdfjs/pdf.worker.mjs', '/farbatlas-sw.js'].includes(url.pathname);
+  const isApplicationCode = ['/excursions-client.js', '/photo-date-utils.js', '/student-workspace.js', '/observation-review-client.js', '/excursion-reports-client.js', '/vendor/farbatlas-qr.js', '/menu-icons.js', '/v10-client.js', '/course-leader-client.js', '/image-compression-client.js', '/learning-materials-viewer.js', '/learning-materials-client.js', '/dataset-transfer-client.js', '/learning-materials.css', '/vendor/pdfjs/pdf.mjs', '/vendor/pdfjs/pdf.worker.mjs', '/farbatlas-sw.js'].includes(url.pathname);
   if (isApplicationCode) {
     event.respondWith(
       fetch(request, { cache: 'no-store' }).then((response) => {

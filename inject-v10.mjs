@@ -11,6 +11,7 @@ const scripts = [
   '<script src="/excursions-client.js"></script>',
   '<script src="/student-workspace.js"></script>',
   '<script src="/observation-review-client.js"></script>',
+  '<script src="/excursion-reports-client.js"></script>',
   '<script src="/image-compression-client.js"></script>',
   '<script src="/learning-materials-viewer.js"></script>',
   '<script src="/learning-materials-client.js"></script>',

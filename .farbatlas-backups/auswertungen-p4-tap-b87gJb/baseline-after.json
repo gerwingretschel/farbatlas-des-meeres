@@ -1,0 +1,153 @@
+{
+  "counts": {
+    "tests": 231,
+    "passed": 219,
+    "failed": 12
+  },
+  "failures": [
+    {
+      "identity": "test/access-panel-toggles.test.mjs :: Data-saver panel is placed after the access button stack [#1]",
+      "error": {
+        "name": "AssertionError",
+        "code": "ERR_ASSERTION",
+        "failureType": "testCodeFailure",
+        "reason": "The input did not match the regular expression /if \\(accessStack && speedPanel\\) accessStack\\.append\\(speedPanel\\)/. Input:",
+        "operator": "match",
+        "expected": "",
+        "actual": "\n/* Farbatlas V11: Unterrichtsbilder, Thumbnails, Lazy Loading und Offline-Bibliothek */\n(() => {\n'use strict';\n\nconst VERSION = 11;\nconst RULES = Object.freeze({\nteachingMaxEdge: 1600,\nteachingMaxBytes: 400 * 1024,\nthumbnailMaxEdge: 480,\nthumbnailMaxBytes: 80 * 1024,\nthumbnailTargetMinBytes: 30 * 1024,\n});\nconst DATA_SAVER_KEY = 'farbatlas.dataSaver.v1';\nconst OFFLINE_DB = 'farbatlas-offline-library-v1';\nconst OFFLINE_STORE = 'assets';\nconst MANIFEST_STORE = 'manifests';\nconst SYNC_STORE = 'pending-sync';\nconst THUMBNAIL_PREFETCH_NEXT = 5;\nconst THUMBNAIL_PREFETCH_PREVIOUS = 2;\nconst PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(\n'<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"480\" height=\"480\" viewBox=\"0 0 480 480\"><rect width=\"480\" height=\"480\" fill=\"#dceef1\"/><path d=\"M95 325l82-91 67 67 45-49 96 103H95z\" fill=\"#8bbec6\"/><circle cx=\"325\" cy=\"145\" r=\"42\" fill=\"#acd5da\"/><text x=\"240\" y=\"410\" text-anchor=\"middle\" font-family=\"Arial,sans-serif\" font-size=\"24\" "
+      }
+    },
+    {
+      "identity": "test/dataset-transfer-integration.test.mjs :: encrypted package carries dataset content, image variants and complete PDF files [#1]",
+      "error": {
+        "name": "AssertionError",
+        "code": "ERR_ASSERTION",
+        "failureType": "testCodeFailure",
+        "reason": "The input did not match the regular expression /await sha256\\(blob\\) !== String\\(node\\.sha256\\)\\.toLowerCase\\(\\)/. Input:",
+        "operator": "match",
+        "expected": "",
+        "actual": "\n/* Farbatlas: password-protected complete dataset backup and restore */\n(() => {\n'use strict';\n\nconst API = '/api/farbatlas';\nconst CHUNK_BYTES = 384 * 1024;\nconst BACKUP_ITERATIONS = 310000;\nconst ENCRYPTED_FORMAT = 'farbatlas-dataset-encrypted';\nconst ARCHIVE_MAGIC = 'FARBATLAS-BACKUP-2\\n';\nconst q = (selector) => document.querySelector(selector);\nconst encoder = new TextEncoder();\nlet busy = false;\nlet importInput;\nlet archiveInput;\nlet activeTransferId = '';\n\nfunction status(message, type = '') {\nconst element = q('#datasetListStatus');\nif (!element) return;\nelement.textContent = message;\nelement.style.color = type === 'error' ? '#c44545' : type === 'success' ? '#16885a' : '';\n}\n\nfunction setBusy(value) {\nbusy = value;\ndocument.querySelectorAll('[data-dataset-transfer]').forEach((button) => {\nbutton.disabled = value;\n});\n}\n\nasync function api(action, data = {}) {\nconst token = sessionStorage.getItem('farbatlasAdminTokenV09') || '';\nif (!token) throw new Error('Bitte zuerst als Adm"
+      }
+    },
+    {
+      "identity": "test/dataset-transfer-reliability.test.mjs :: directory picker is called before prompts, preserving transient user activation [#1]",
+      "error": {
+        "name": "TypeError",
+        "code": "ERR_TEST_FAILURE",
+        "failureType": "testCodeFailure",
+        "reason": "Cannot read properties of undefined (reading 'prompt')",
+        "operator": "",
+        "expected": "",
+        "actual": ""
+      }
+    },
+    {
+      "identity": "test/dataset-transfer-reliability.test.mjs :: download fallback creates an encrypted .farbatlas archive without plaintext metadata [#1]",
+      "error": {
+        "name": "TypeError",
+        "code": "ERR_TEST_FAILURE",
+        "failureType": "testCodeFailure",
+        "reason": "Cannot read properties of undefined (reading 'prompt')",
+        "operator": "",
+        "expected": "",
+        "actual": ""
+      }
+    },
+    {
+      "identity": "test/dataset-transfer-reliability.test.mjs :: encrypted archive import decrypts, uploads, publishes and performs atomic cleanup [#1]",
+      "error": {
+        "name": "AssertionError",
+        "code": "ERR_ASSERTION",
+        "failureType": "testCodeFailure",
+        "reason": "Expected values to be strictly equal:",
+        "operator": "strictEqual",
+        "expected": "Bildinhalt",
+        "actual": ""
+      }
+    },
+    {
+      "identity": "test/dataset-transfer-reliability.test.mjs :: failed export removes a newly created incomplete folder recursively [#1]",
+      "error": {
+        "name": "TypeError",
+        "code": "ERR_TEST_FAILURE",
+        "failureType": "testCodeFailure",
+        "reason": "Cannot read properties of undefined (reading 'prompt')",
+        "operator": "",
+        "expected": "",
+        "actual": ""
+      }
+    },
+    {
+      "identity": "test/dataset-transfer-reliability.test.mjs :: server metadata failure occurs before a target folder is created [#1]",
+      "error": {
+        "name": "TypeError",
+        "code": "ERR_TEST_FAILURE",
+        "failureType": "testCodeFailure",
+        "reason": "Cannot read properties of undefined (reading 'prompt')",
+        "operator": "",
+        "expected": "",
+        "actual": ""
+      }
+    },
+    {
+      "identity": "test/import-offline-merged.test.mjs :: application scripts are network-first so a deploy cannot keep stale v4/v5 code mixed [#1]",
+      "error": {
+        "name": "AssertionError",
+        "code": "ERR_ASSERTION",
+        "failureType": "testCodeFailure",
+        "reason": "The input did not match the regular expression /farbatlas-app-shell-v14-dataset-transfer/. Input:",
+        "operator": "match",
+        "expected": "",
+        "actual": "\n/* Farbatlas: kleine App-Grundlage für vorbereitete Offline-Bibliotheken */\nconst CACHE = 'farbatlas-app-shell-v16-auswertungen-p4-20261218';\nconst SHELL = [\n'/',\n'/index.html',\n'/menu-icons.js',\n'/v10-client.js',\n'/course-leader-client.js',\n'/excursions-client.js',\n'/photo-date-utils.js',\n'/student-workspace.js',\n'/observation-review-client.js',\n'/excursion-reports-client.js',\n'/vendor/farbatlas-qr.js',\n'/image-compression-client.js',\n'/learning-materials-viewer.js',\n'/learning-materials-client.js',\n'/large-dataset-export-client.js',\n'/dataset-transfer-client.js',\n'/learning-materials.css',\n'/vendor/pdfjs/pdf.mjs',\n'/vendor/pdfjs/pdf.worker.mjs',\n];\n\nself.addEventListener('install', (event) => {\nevent.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));\n});\n\nself.addEventListener('activate', (event) => {\nevent.waitUntil(\ncaches.keys()\n.then((keys) => Promise.all(keys.filter((key) => key.startsWith('farbatlas-app-shell-') && key !== CACHE)"
+      }
+    },
+    {
+      "identity": "test/knowledge-preview.test.mjs :: species previews show the brain icon only when knowledge contains text [#1]",
+      "error": {
+        "name": "SyntaxError",
+        "code": "ERR_TEST_FAILURE",
+        "failureType": "testCodeFailure",
+        "reason": "Unexpected identifier 'globalThis'",
+        "operator": "",
+        "expected": "",
+        "actual": ""
+      }
+    },
+    {
+      "identity": "test/knowledge-preview.test.mjs :: clicking the brain icon opens the selected record knowledge [#1]",
+      "error": {
+        "name": "SyntaxError",
+        "code": "ERR_TEST_FAILURE",
+        "failureType": "testCodeFailure",
+        "reason": "Unexpected identifier 'globalThis'",
+        "operator": "",
+        "expected": "",
+        "actual": ""
+      }
+    },
+    {
+      "identity": "test/large-dataset-export.test.mjs :: new browser module is included in direct, built and offline variants [#1]",
+      "error": {
+        "name": "AssertionError",
+        "code": "ERR_ASSERTION",
+        "failureType": "testCodeFailure",
+        "reason": "The input did not match the regular expression /large-export-v1/. Input:",
+        "operator": "match",
+        "expected": "",
+        "actual": "\n/* Farbatlas: kleine App-Grundlage für vorbereitete Offline-Bibliotheken */\nconst CACHE = 'farbatlas-app-shell-v16-auswertungen-p4-20261218';\nconst SHELL = [\n'/',\n'/index.html',\n'/menu-icons.js',\n'/v10-client.js',\n'/course-leader-client.js',\n'/excursions-client.js',\n'/photo-date-utils.js',\n'/student-workspace.js',\n'/observation-review-client.js',\n'/excursion-reports-client.js',\n'/vendor/farbatlas-qr.js',\n'/image-compression-client.js',\n'/learning-materials-viewer.js',\n'/learning-materials-client.js',\n'/large-dataset-export-client.js',\n'/dataset-transfer-client.js',\n'/learning-materials.css',\n'/vendor/pdfjs/pdf.mjs',\n'/vendor/pdfjs/pdf.worker.mjs',\n];\n\nself.addEventListener('install', (event) => {\nevent.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));\n});\n\nself.addEventListener('activate', (event) => {\nevent.waitUntil(\ncaches.keys()\n.then((keys) => Promise.all(keys.filter((key) => key.startsWith('farbatlas-app-shell-') && key !== CACHE)"
+      }
+    },
+    {
+      "identity": "test/pdf-upload-progress-page-head.test.mjs :: opening fits page width and every page-change path requests the selected page head [#1]",
+      "error": {
+        "name": "AssertionError",
+        "code": "ERR_ASSERTION",
+        "failureType": "testCodeFailure",
+        "reason": "The input did not match the regular expression /const edge = \\{ top: position === 'top', bottom: position === 'bottom' \\}/. Input:",
+        "operator": "match",
+        "expected": "",
+        "actual": "\n/* Farbatlas PDF viewer: centered fit modes, deep zoom, pan, thumbnails and fullscreen */\n(() => {\n'use strict';\n\nconst MIN_SCALE = 0.15;\nconst MAX_SCALE = 6;\nconst state = {\npdfjs: null,\ndocument: null,\nblob: null,\nmeta: null,\npage: 1,\nspread: false,\nscale: 1,\nfit: 'page',\nrendering: 0,\npointers: new Map(),\npinchDistance: 0,\npinchScale: 1,\nswipeStart: null,\ndragStart: null,\nthumbObserver: null,\npageObserver: null,\npageUpdateFrame: 0,\n};\nconst toolbarIcons = {\nfitWidth: '<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"5\" y=\"6\" width=\"14\" height=\"12\" rx=\"1\"/><path d=\"M2 12h5m-5 0 3-3m-3 3 3 3m17-3h-5m5 0-3-3m3 3-3 3\"/></svg>',\nfitPage: '<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 3h8l4 4v14H6z\"/><path d=\"M14 3v5h5M9 12h6m-6 3h6\"/></svg>',\nfitFill: '<svg viewBox=\"0 0 24 24\""
+      }
+    }
+  ]
+}
