@@ -29,3 +29,10 @@ test('header shows and refreshes role indicators for active sessions', () => {
   assert.match(source, /farbatlas:student-team-session/);
   assert.match(source, /new MutationObserver\(updateAuthIndicators\)/);
 });
+
+test('role indicators invoke the matching existing logout action', () => {
+  assert.match(source, /admin: '#adminLogoutBtn'/);
+  assert.match(source, /course: '#courseLogout'/);
+  assert.match(source, /team: '#excLogout'/);
+  assert.match(source, /badge\.addEventListener\('click', \(\) => document\.querySelector\(logoutButtons\[className\]\)\.click\(\)\)/);
+});

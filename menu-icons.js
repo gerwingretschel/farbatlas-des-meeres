@@ -18,10 +18,11 @@
     .top .menu-icon:focus-visible{outline:3px solid #24bfd0;outline-offset:2px}
     .auth-indicators{display:inline-flex;align-items:center;gap:5px;margin-right:4px}
     .auth-indicators[hidden]{display:none}
-    .auth-indicator{display:grid;place-items:center;width:27px;height:27px;border:1px solid #ffffff80;border-radius:50%;font-size:10px;font-weight:850;line-height:1}
+    .auth-indicator{display:grid;place-items:center;width:27px;height:27px;padding:0;border:1px solid #ffffff80;border-radius:50%;font:inherit;font-size:10px;font-weight:850;line-height:1;cursor:pointer}
     .auth-indicator.admin{background:#f2c14e;color:#062d40}
     .auth-indicator.course{background:#80c8ee;color:#062d40}
     .auth-indicator.team{background:#7bd6a4;color:#062d40}
+    .auth-indicator:focus-visible{outline:2px solid #fff;outline-offset:2px}
     .page-scroll-top-wrap{display:flex;justify-content:center;margin:26px 0 8px}
     .page-scroll-top{position:relative;width:46px;height:46px;padding:10px;border:0;border-radius:50%;display:grid;place-items:center;background:#062d40;color:#fff;cursor:pointer}
     .page-scroll-top svg{width:24px;height:24px}
@@ -154,9 +155,15 @@
     indicators.id = 'authIndicators';
     indicators.className = 'auth-indicators';
     indicators.hidden = true;
-    indicators.setAttribute('role', 'status');
+    indicators.setAttribute('role', 'group');
     indicators.setAttribute('aria-live', 'polite');
+    indicators.setAttribute('aria-label', 'Angemeldete Bereiche');
     brand.insertAdjacentElement('afterend', indicators);
+    const logoutButtons = {
+      admin: '#adminLogoutBtn',
+      course: '#courseLogout',
+      team: '#excLogout',
+    };
 
     function updateAuthIndicators() {
       const active = [
@@ -166,11 +173,13 @@
       ].filter(([key]) => Boolean(sessionStorage.getItem(key)));
       indicators.replaceChildren();
       for (const [, abbreviation, label, className] of active) {
-        const badge = document.createElement('span');
+        const badge = document.createElement('button');
+        badge.type = 'button';
         badge.className = `auth-indicator ${className}`;
         badge.textContent = abbreviation;
-        badge.title = `${label} angemeldet`;
-        badge.setAttribute('aria-label', `${label} angemeldet`);
+        badge.title = `${label} angemeldet – zum Abmelden klicken`;
+        badge.setAttribute('aria-label', `${label} angemeldet. Zum Abmelden klicken.`);
+        badge.addEventListener('click', () => document.querySelector(logoutButtons[className]).click());
         indicators.append(badge);
       }
       indicators.hidden = active.length === 0;
