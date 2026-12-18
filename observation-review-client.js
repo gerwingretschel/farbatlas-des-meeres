@@ -23,6 +23,7 @@
     const section=document.createElement('section');section.id='reviewPanel';section.className='access-panel hidden';
     section.innerHTML=`<div class="access-card review-workspace"><h3>Kursleiterprüfung – Teambeobachtungen</h3><p>Korrekturen und Freigaben betreffen ausschließlich Teambeobachtungen. Der Referenzatlas bleibt unverändert.</p>
       <div class="review-actions"><button id="reviewLoadExc" class="btn">Exkursionen laden</button><label>Exkursion <select id="reviewExc"></select></label><button id="reviewLoad" class="btn primary">Beobachtungen laden</button></div>
+      <div class="review-actions"><label>Sortieren nach <select id="reviewSort" class="btn" aria-label="Teambeobachtungen sortieren"><option value="release">Zuletzt geprüft</option><option value="team">Nach Team</option><option value="day">Nach Erstellungstag</option></select></label><label id="reviewTeamControl" hidden>Team <select id="reviewTeam"><option value="">Alle Teams</option></select></label><label>Suchbegriff <input id="reviewSearch" type="search" autocomplete="off"></label><label>Prüfstatus <select id="reviewStatusFilter" class="btn" aria-label="Teambeobachtungen nach Prüfstatus filtern"><option value="all">Alle Prüfstände</option><option value="released">Freigegeben</option><option value="in_revision">In Revision</option><option value="uncorrected">Noch nicht korrigiert</option></select></label></div>
       <p id="reviewStatus" role="status" aria-live="polite">Bitte als Kursleitung oder Administrator anmelden.</p>
       <div class="review-columns"><div id="reviewList" class="review-list" aria-label="Teambeobachtungen"></div><div id="reviewPaging" class="review-paging"><button id="reviewPrev" class="btn" type="button">Zurück</button><span id="reviewPageInfo"></span><button id="reviewNext" class="btn" type="button">Weiter</button></div><div id="reviewDetail" hidden>
       <h4 id="reviewTitle"></h4><p id="reviewMeta"></p><img id="reviewPhoto" class="review-photo" alt="Foto der Teambeobachtung" hidden>
@@ -45,6 +46,12 @@
     $('#reviewExc').onchange=()=>{state.selected=$('#reviewExc').value;state.observations=[];state.selectedItem=null;state.reviewPage=0;state.reviewPhotos.clear();$('#reviewPhoto').removeAttribute('src');delete $('#reviewPhoto').dataset.observationKey;renderReviews();};
     $('#reviewSave').onclick=saveCorrection;$('#reviewApprove').onclick=()=>safe(()=>change('review-approve'));
     $('#reviewWithdraw').onclick=()=>safe(()=>change('review-withdraw'));$('#sharedLoad').onclick=()=>safe(loadShared,true);
+    $('#reviewSort').value='release';$('#reviewTeamControl').hidden=true;$('#reviewStatusFilter').value='all';
+    updateReviewTeamOptions();
+    $('#reviewSort').onchange=()=>{const teamMode=$('#reviewSort').value==='team';$('#reviewTeamControl').hidden=!teamMode;if(teamMode)updateReviewTeamOptions();resetReviewFilters();};
+    $('#reviewTeam').onchange=resetReviewFilters;
+    $('#reviewSearch').oninput=resetReviewFilters;
+    $('#reviewStatusFilter').onchange=resetReviewFilters;
     $('#sharedExcursionControl').hidden=Boolean(studentToken());
     $('#sharedSort').value='release';$('#sharedTeamControl').hidden=true;$('#sharedSearch').value='';updateSharedTeamOptions();
     $('#sharedPrev').onclick=()=>changeSharedPage(-1);$('#sharedNext').onclick=()=>changeSharedPage(1);
@@ -71,10 +78,11 @@
   }
   async function loadReviews(){
     if(!state.selected)throw new Error('Bitte eine Exkursion auswählen.');
-    const result=await request('review-list',{excursionId:state.selected});state.observations=result.observations||[];
+    const result=await request('review-list',{excursionId:state.selected});state.observations=result.observations||[];updateReviewTeamOptions();
     state.reviewPhotos.clear();
-    const selectedIndex=state.observations.findIndex(o=>o.id===state.selectedItem?.id);
-    state.selectedItem=selectedIndex<0?null:state.observations[selectedIndex];
+    const visibleRows=reviewRowsForDisplay();
+    const selectedIndex=visibleRows.findIndex(o=>o.id===state.selectedItem?.id);
+    state.selectedItem=selectedIndex<0?null:visibleRows[selectedIndex];
     state.reviewPage=selectedIndex<0?0:Math.floor(selectedIndex/6);
     renderReviews();status(`${state.observations.length} Beobachtungen geladen.`);
   }
@@ -91,7 +99,7 @@
   }
   function photoIdentity(o){return `${o.excursionId}:${o.id}`;}
   function changeReviewPage(offset){
-    const pageCount=Math.max(1,Math.ceil(state.observations.length/6));
+    const pageCount=Math.max(1,Math.ceil(reviewRowsForDisplay().length/6));
     const next=state.reviewPage+offset;
     if(next<0||next>=pageCount)return;
     state.reviewPage=next;state.reviewPhotos.clear();state.selectedItem=null;renderReviews();
@@ -127,11 +135,13 @@
     });
   }
   function renderReviews(){
+    const rows=reviewRowsForDisplay();
+    if(state.selectedItem&&!rows.some(row=>row.id===state.selectedItem.id))state.selectedItem=null;
     const list=$('#reviewList');list.replaceChildren();state.reviewPhotoTiles.clear();$('#reviewDetail').hidden=!state.selectedItem;
-    const pageCount=Math.max(1,Math.ceil(state.observations.length/6));
+    const pageCount=Math.max(1,Math.ceil(rows.length/6));
     state.reviewPage=Math.min(state.reviewPage,pageCount-1);
     const start=state.reviewPage*6;
-    for(const o of state.observations.slice(start,start+6)){
+    for(const o of rows.slice(start,start+6)){
       const button=document.createElement('button');button.className='review-observation-card';button.type='button';
       button.setAttribute('aria-pressed',String(o.id===state.selectedItem?.id));
       const released=o.reviewStatus==='freigegeben';
@@ -153,7 +163,7 @@
     $('#reviewPrev').disabled=state.reviewPage===0;
     $('#reviewNext').disabled=state.reviewPage>=pageCount-1;
     $('#reviewPageInfo').textContent=`Seite ${state.reviewPage+1} von ${pageCount}`;
-    if(!state.observations.length)list.textContent='Keine Beobachtungen vorhanden.';
+    if(!rows.length)list.textContent=state.observations.length?'Keine Beobachtungen passen zu den Filtern.':'Keine Beobachtungen vorhanden.';
     if(!state.selectedItem)return;
     const o=state.selectedItem,t=o.review?.taxonomy||o.original.taxonomy||{};
     $('#reviewTitle').textContent=`Team ${o.teamName} · ${displayTitle(o)}`;
@@ -267,6 +277,50 @@
     return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('de');
   }
   function sharedTeamName(row){return row.teamName||'Unbekanntes Team';}
+  function filterObservationRows(source,mode,team,search){
+    let rows=[...source];
+    const terms=normalizeSearch(search).trim().split(/\s+/).filter(Boolean);
+    if(terms.length){
+      rows=rows.filter(row=>{
+        const taxonomy=row.taxonomy||{},originalTaxonomy=row.original?.taxonomy||{},reviewTaxonomy=row.review?.taxonomy||{};
+        const text=normalizeSearch([row.teamName,...Object.values(taxonomy),...Object.values(originalTaxonomy),...Object.values(reviewTaxonomy),
+          row.place,row.description,row.original?.place,row.original?.description,row.review?.place,row.review?.description,row.review?.note].filter(Boolean).join(' '));
+        return terms.every(term=>text.includes(term));
+      });
+    }
+    if(mode==='team'){
+      if(team)rows=rows.filter(row=>sharedTeamName(row)===team);
+      rows.sort((a,b)=>sharedTeamName(a).localeCompare(sharedTeamName(b),'de')||releaseTime(b)-releaseTime(a));
+    }else if(mode==='day'){
+      rows.sort((a,b)=>creationDay(b).localeCompare(creationDay(a))||releaseTime(b)-releaseTime(a));
+    }else{
+      rows.sort((a,b)=>releaseTime(b)-releaseTime(a));
+    }
+    return rows;
+  }
+  function reviewRowsForDisplay(){
+    const filter=$('#reviewStatusFilter').value;
+    const rows=state.observations.filter(row=>{
+      if(filter==='released')return row.reviewStatus==='freigegeben';
+      if(filter==='in_revision')return ['korrigiert','in_pruefung'].includes(row.reviewStatus);
+      if(filter==='uncorrected')return !row.reviewStatus||row.reviewStatus==='offen';
+      return true;
+    });
+    return filterObservationRows(rows,$('#reviewSort').value,$('#reviewTeam').value,$('#reviewSearch').value);
+  }
+  function updateReviewTeamOptions(){
+    const select=$('#reviewTeam'),selected=select.value;
+    select.replaceChildren();
+    const all=document.createElement('option');all.value='';all.textContent='Alle Teams';select.append(all);
+    const teams=[...new Set(state.observations.map(sharedTeamName))].sort((a,b)=>a.localeCompare(b,'de'));
+    for(const team of teams){const option=document.createElement('option');option.value=team;option.textContent=team;select.append(option);}
+    select.value=teams.includes(selected)?selected:'';
+  }
+  function resetReviewFilters(){
+    state.reviewPage=0;
+    if(state.selectedItem&&!reviewRowsForDisplay().some(row=>row.id===state.selectedItem.id))state.selectedItem=null;
+    renderReviews();
+  }
   function updateSharedTeamOptions(){
     const select=$('#sharedTeam'),selected=select.value;
     select.replaceChildren();
@@ -276,26 +330,7 @@
     select.value=teams.includes(selected)?selected:'';
   }
   function sharedRowsForDisplay(){
-    const mode=$('#sharedSort').value;
-    let rows=[...state.shared];
-    const terms=normalizeSearch($('#sharedSearch').value).trim().split(/\s+/).filter(Boolean);
-    if(terms.length){
-      rows=rows.filter(row=>{
-        const taxonomy=row.taxonomy||{};
-        const text=normalizeSearch([row.teamName,...Object.values(taxonomy),row.place,row.description].filter(Boolean).join(' '));
-        return terms.every(term=>text.includes(term));
-      });
-    }
-    if(mode==='team'){
-      const selectedTeam=$('#sharedTeam').value;
-      if(selectedTeam)rows=rows.filter(row=>sharedTeamName(row)===selectedTeam);
-      rows.sort((a,b)=>sharedTeamName(a).localeCompare(sharedTeamName(b),'de')||releaseTime(b)-releaseTime(a));
-    }else if(mode==='day'){
-      rows.sort((a,b)=>creationDay(b).localeCompare(creationDay(a))||releaseTime(b)-releaseTime(a));
-    }else{
-      rows.sort((a,b)=>releaseTime(b)-releaseTime(a));
-    }
-    return rows;
+    return filterObservationRows(state.shared,$('#sharedSort').value,$('#sharedTeam').value,$('#sharedSearch').value);
   }
   function changeSharedPage(offset){
     const pageCount=Math.max(1,Math.ceil(sharedRowsForDisplay().length/6));

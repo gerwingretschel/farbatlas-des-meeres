@@ -76,8 +76,10 @@ function node(id=''){
 function setupDom(withCourseToggle=false){
   const ids=['reviewLoadExc','reviewLoad','reviewExc','reviewList','reviewPaging','reviewPrev','reviewNext','reviewPageInfo','reviewDetail','reviewTitle','reviewMeta','reviewOriginal',
     'reviewPhoto','reviewLevel','reviewFields','reviewPlace','reviewDescription','reviewNote','reviewApprove','reviewWithdraw',
-    'reviewSave','reviewSaveStatus','reviewHistory','reviewStatus','sharedLoad','sharedExcursionControl','sharedExcursion','sharedSort','sharedTeamControl','sharedTeam','sharedSearch','sharedList','sharedPaging','sharedPrev','sharedNext','sharedPageInfo','sharedStatus'];
+    'reviewSave','reviewSaveStatus','reviewHistory','reviewStatus','reviewSort','reviewTeamControl','reviewTeam','reviewSearch','reviewStatusFilter',
+    'sharedLoad','sharedExcursionControl','sharedExcursion','sharedSort','sharedTeamControl','sharedTeam','sharedSearch','sharedList','sharedPaging','sharedPrev','sharedNext','sharedPageInfo','sharedStatus'];
   const map=new Map(ids.map(k=>['#'+k,node(k)]));
+  map.get('#reviewSort').value='release';map.get('#reviewTeamControl').hidden=true;map.get('#reviewStatusFilter').value='all';
   map.get('#sharedSort').value='release';map.get('#sharedTeamControl').hidden=true;
   for(const k of ['group','family','genus','species','de','en'])map.set('#review-'+k,node('review-'+k));
   const stack=node('stack');map.set('.access-stack',stack);
@@ -204,6 +206,59 @@ test('Kursleiterprüfung zeigt sechs Fotokacheln mit Status, Paging und Bearbeit
   map.get('#reviewPrev').onclick();
   assert.equal(map.get('#reviewList').children.length,6);
   assert.equal(map.get('#reviewPageInfo').textContent,'Seite 1 von 2');
+});
+
+test('Kursleiterprüfung filtert nach Prüfstatus, Team und Suchbegriff und sortiert wie die Freigabegalerie',async()=>{
+  const {map,doc}=setupDom();
+  const rows=[
+    {team:'Alpha',day:'2026-12-15',status:'freigegeben',name:'Koralle'},
+    {team:'Beta',day:'2026-12-17',status:'korrigiert',name:'Seestern'},
+    {team:'Beta',day:'2026-12-16',status:'in_pruefung',name:'Seeigel'},
+    {team:'Alpha',day:'2026-12-14',status:'offen',name:'Schwamm'},
+  ].map((entry,index)=>{
+    const taxonomy={level:'gruppe',group:entry.name,de:entry.name,confidence:'sicher'};
+    const item={...structuredClone(original),id:`a12b1234-1234-4123-8123-123456789ab${index}`,
+      teamName:entry.team,photoDate:entry.day,revision:index+1,taxonomy};
+    if(entry.status!=='offen')item.review={status:entry.status,taxonomy,updatedAt:`2026-12-${String(14+index).padStart(2,'0')}T12:00:00Z`,history:[]};
+    return publicReviewItem(item);
+  });
+  const fetch=async(url,options)=>{
+    const body=JSON.parse(options.body);
+    if(body.action==='excursion-list')return{ok:true,json:async()=>({excursions:[{id:exc,title:'Jan2027',datasetName:'Rotes Meer'}]})};
+    if(body.action==='review-list')return{ok:true,json:async()=>({observations:rows})};
+    if(body.action==='shared-photo')return{ok:true,json:async()=>({data:'/9j/2Q=='})};
+    throw Error('unexpected '+body.action);
+  };
+  const client=await fs.readFile(path.join(here,'../observation-review-client.js'),'utf8');
+  vm.runInNewContext(client,{document:doc,window:{addEventListener(){}},sessionStorage:{getItem:()=> 'test-token'},fetch,console},{filename:'observation-review-client.js'});
+  doc.onReady();
+  await map.get('#reviewLoadExc').onclick();
+  await map.get('#reviewLoad').onclick();
+  assert.equal(map.get('#reviewList').children.length,4);
+
+  map.get('#reviewStatusFilter').value='released';map.get('#reviewStatusFilter').onchange();
+  assert.equal(map.get('#reviewList').children.length,1);
+  assert.match(map.get('#reviewList').children[0]['aria-label'],/Koralle/);
+  map.get('#reviewStatusFilter').value='in_revision';map.get('#reviewStatusFilter').onchange();
+  assert.equal(map.get('#reviewList').children.length,2);
+  map.get('#reviewStatusFilter').value='uncorrected';map.get('#reviewStatusFilter').onchange();
+  assert.equal(map.get('#reviewList').children.length,1);
+  assert.match(map.get('#reviewList').children[0]['aria-label'],/Schwamm/);
+
+  map.get('#reviewStatusFilter').value='all';map.get('#reviewStatusFilter').onchange();
+  map.get('#reviewSort').value='team';map.get('#reviewSort').onchange();
+  assert.equal(map.get('#reviewTeamControl').hidden,false);
+  assert.deepEqual(map.get('#reviewTeam').children.map(option=>option.textContent),['Alle Teams','Alpha','Beta']);
+  map.get('#reviewTeam').value='Beta';map.get('#reviewTeam').onchange();
+  assert.equal(map.get('#reviewList').children.length,2);
+  map.get('#reviewSearch').value='Seeigel';map.get('#reviewSearch').oninput();
+  assert.equal(map.get('#reviewList').children.length,1);
+  assert.match(map.get('#reviewList').children[0]['aria-label'],/Seeigel/);
+
+  map.get('#reviewSearch').value='';map.get('#reviewSort').value='day';map.get('#reviewSort').onchange();
+  assert.equal(map.get('#reviewTeamControl').hidden,true);
+  assert.match(map.get('#reviewList').children[0]['aria-label'],/Seestern/);
+  assert.match(map.get('#reviewList').children[1]['aria-label'],/Seeigel/);
 });
 
 test('freigegebene Teamfotos laden direkt und öffnen die vollständige Galerie beim Anklicken',async()=>{
