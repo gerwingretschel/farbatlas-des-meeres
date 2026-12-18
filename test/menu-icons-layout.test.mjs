@@ -16,3 +16,16 @@ test('student workspace menu icon opens its panel and becomes active', () => {
   assert.match(source, /isVisible\('atlas'\) && isVisible\('studentPanel'\)/);
   assert.match(source, /if \(panel\.classList\.contains\('hidden'\)\) toggle\.click\(\)/);
 });
+
+test('header shows and refreshes role indicators for active sessions', () => {
+  for (const [key, abbreviation] of [
+    ['farbatlasAdminTokenV09', 'Ad'],
+    ['farbatlasCourseTokenV1', 'Kl'],
+    ['farbatlasStudentTeamV1', 'T'],
+  ]) {
+    assert.ok(source.includes(`['${key}', '${abbreviation}'`));
+  }
+  assert.match(source, /id = 'authIndicators'/);
+  assert.match(source, /farbatlas:student-team-session/);
+  assert.match(source, /new MutationObserver\(updateAuthIndicators\)/);
+});

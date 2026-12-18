@@ -16,6 +16,12 @@
     @media(max-width:900px){.top .menu-icon::after{display:none}}
     .top .menu-icon[aria-current="page"]{background:#24bfd0;color:#062d40;border-color:#24bfd0}
     .top .menu-icon:focus-visible{outline:3px solid #24bfd0;outline-offset:2px}
+    .auth-indicators{display:inline-flex;align-items:center;gap:5px;margin-right:4px}
+    .auth-indicators[hidden]{display:none}
+    .auth-indicator{display:grid;place-items:center;width:27px;height:27px;border:1px solid #ffffff80;border-radius:50%;font-size:10px;font-weight:850;line-height:1}
+    .auth-indicator.admin{background:#f2c14e;color:#062d40}
+    .auth-indicator.course{background:#80c8ee;color:#062d40}
+    .auth-indicator.team{background:#7bd6a4;color:#062d40}
     .page-scroll-top-wrap{display:flex;justify-content:center;margin:26px 0 8px}
     .page-scroll-top{position:relative;width:46px;height:46px;padding:10px;border:0;border-radius:50%;display:grid;place-items:center;background:#062d40;color:#fff;cursor:pointer}
     .page-scroll-top svg{width:24px;height:24px}
@@ -139,6 +145,49 @@
   login.setAttribute('aria-label', 'Zum Kursleiter- und Adminlogin');
   login.innerHTML = icons.login;
   document.querySelector('.top')?.append(login);
+
+  function installAuthIndicators() {
+    const top = document.querySelector('.top');
+    const brand = top?.querySelector('.brand');
+    if (!top || !brand || document.querySelector('#authIndicators')) return;
+    const indicators = document.createElement('span');
+    indicators.id = 'authIndicators';
+    indicators.className = 'auth-indicators';
+    indicators.hidden = true;
+    indicators.setAttribute('role', 'status');
+    indicators.setAttribute('aria-live', 'polite');
+    brand.insertAdjacentElement('afterend', indicators);
+
+    function updateAuthIndicators() {
+      const active = [
+        ['farbatlasAdminTokenV09', 'Ad', 'Administrator', 'admin'],
+        ['farbatlasCourseTokenV1', 'Kl', 'Kursleitung', 'course'],
+        ['farbatlasStudentTeamV1', 'T', 'Team', 'team'],
+      ].filter(([key]) => Boolean(sessionStorage.getItem(key)));
+      indicators.replaceChildren();
+      for (const [, abbreviation, label, className] of active) {
+        const badge = document.createElement('span');
+        badge.className = `auth-indicator ${className}`;
+        badge.textContent = abbreviation;
+        badge.title = `${label} angemeldet`;
+        badge.setAttribute('aria-label', `${label} angemeldet`);
+        indicators.append(badge);
+      }
+      indicators.hidden = active.length === 0;
+      indicators.setAttribute('aria-label', active.length
+        ? `Angemeldet: ${active.map(([, , label]) => label).join(', ')}`
+        : 'Niemand angemeldet');
+    }
+
+    updateAuthIndicators();
+    window.addEventListener('storage', updateAuthIndicators);
+    window.addEventListener('farbatlas:student-team-session', updateAuthIndicators);
+    new MutationObserver(updateAuthIndicators).observe(document.body, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+  }
+  installAuthIndicators();
 
   document.addEventListener('DOMContentLoaded', () => {
     const accessStack = document.querySelector('.access-stack');
