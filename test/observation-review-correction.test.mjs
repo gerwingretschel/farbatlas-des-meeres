@@ -39,6 +39,15 @@ test('Korrektur kann mit fehlenden Pflichtfeldern der gewählten Bestimmungsstuf
   assert.equal(stored.review.taxonomy.level,'art');
   assert.equal(stored.review.taxonomy.species,'');
 });
+test('Korrektur behält ausgefüllte Taxonomiefelder auch unterhalb der gewählten Bestimmungsstufe',()=>{
+  const partial={level:'gruppe',group:'Schwämme',genus:'Goldschwamm',de:'Goldschwamm'};
+  const corrected=cleanReviewTaxonomy(partial);
+  assert.equal(corrected.genus,'Goldschwamm');
+  assert.equal(corrected.de,'Goldschwamm');
+  assert.equal(cleanTaxonomy(partial).genus,'');
+  const stored=reviewChange(original,'review-save',{expectedRevision:1,taxonomy:partial},'Leitung');
+  assert.equal(stored.review.taxonomy.genus,'Goldschwamm');
+});
 test('Schüler- und Prüfungstaxonomie validieren Namen bei grober Bestimmung',()=>{
   assert.equal(cleanTaxonomy(edited).de,'Koralle');
   assert.equal(cleanReviewTaxonomy(edited).de,'Koralle');
