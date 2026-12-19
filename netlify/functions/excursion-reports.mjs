@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { ExcursionError, validateId, assertDatasetAssigned } from './lib/excursion-utils.mjs';
 import { userKey } from './lib/course-utils.mjs';
 import { OBSERVATION_STORE } from './lib/student-observation-utils.mjs';
-import { summarizeExcursion, csvForSummary, pdfForSummary } from './lib/excursion-report-utils.mjs';
+import { summarizeExcursion, teamChartsForSummary, csvForSummary, pdfForSummary } from './lib/excursion-report-utils.mjs';
 
 const EXCURSIONS='farbatlas-excursions-v1';
 const USERS='farbatlas-course-leaders-v1';
@@ -80,12 +80,13 @@ export default async function handler(req){
       if(report.fingerprint!==releasedFingerprint(await allObservations(id)))throw new ExcursionError('Bericht nach Freigabeänderung veraltet; bitte neu veröffentlichen.',409);
       return json({title:report.title,filename:`farbatlas-auswertung-${id.slice(0,8)}-${report.createdAt.slice(0,10)}.pdf`,mime:'application/pdf',data:report.base64});
     }
-    if(actor.role==='studentTeam')throw new ExcursionError('Auswertung nur für Kursleitung oder Administrator.',403);
-    if(!['report-summary','report-csv','report-publish'].includes(body.action))throw new ExcursionError('Unbekannte Aktion.',400);
+    if(actor.role==='studentTeam'&&body.action!=='report-team-charts')throw new ExcursionError('Auswertung nur für Kursleitung oder Administrator.',403);
+    if(!['report-team-charts','report-summary','report-csv','report-publish'].includes(body.action))throw new ExcursionError('Unbekannte Aktion.',400);
     if(body.action==='report-csv'&&actor.role!=='admin')throw new ExcursionError('CSV-Export ist Administratoren vorbehalten.',403);
     const observations=await allObservations(id);
     const summary=summarizeExcursion(actor.excursion,observations);
-    if(body.action==='report-summary')return json({summary});
+    if(body.action==='report-team-charts')return json({teamCharts:teamChartsForSummary(summary)});
+    if(body.action==='report-summary')return json({summary,teamCharts:teamChartsForSummary(summary)});
     if(body.action==='report-csv')return json({filename:`farbatlas-auswertung-${id.slice(0,8)}.csv`,data:csvForSummary(summary)});
     const pdf=pdfForSummary(summary),now=new Date().toISOString(),rid=crypto.randomUUID();
     const report={id:rid,title:`Auswertung – ${actor.excursion.title} – ${now.slice(0,10)}`,createdAt:now,observations:summary.totalReleased,species:summary.distinctSpecies,base64:pdf.toString('base64'),fingerprint:releasedFingerprint(observations)};

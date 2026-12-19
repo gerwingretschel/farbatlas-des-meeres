@@ -3,7 +3,7 @@ const text = value => String(value ?? '').normalize('NFC').trim();
 const compare = (a, b) => a.localeCompare(b, 'de', {sensitivity:'base'});
 const key = parts => parts.map(v=>text(v).toLocaleLowerCase('de-DE')).join('\u001f');
 export function summarizeExcursion(excursion, observations, generatedAt = new Date().toISOString()) {
-  const teams = (excursion.teams || []).map(team => ({id:team.id,name:team.name,observations:0,species:new Set(),genera:new Set(),groups:new Set()}));
+  const teams = (excursion.teams || []).map(team => ({id:team.id,name:team.name,observations:0,species:new Set(),fishSpecies:new Set(),genera:new Set(),groups:new Set()}));
   const byTeam = new Map(teams.map(team=>[team.id,team]));
   const speciesMap = new Map(), groupsMap = new Map();
   let released = 0, withoutSpecies = 0;
@@ -24,13 +24,36 @@ export function summarizeExcursion(excursion, observations, generatedAt = new Da
     const row=speciesMap.get(speciesKey)||{name,group,genus:text(t.genus),species:text(t.species),observations:0,teamIds:new Set()};
     row.observations++;row.teamIds.add(team.id);speciesMap.set(speciesKey,row);
     team.species.add(speciesKey);
+    if (key([group]) === 'fische') team.fishSpecies.add(speciesKey);
   }
   const species=[...speciesMap.values()].map(row=>({name:row.name,group:row.group,genus:row.genus,species:row.species,observations:row.observations,teams:row.teamIds.size})).sort((a,b)=>compare(a.group,b.group)||compare(a.name,b.name));
-  const teamStats=teams.map(row=>({id:row.id,name:row.name,observations:row.observations,species:row.species.size,genera:row.genera.size,groups:row.groups.size})).sort((a,b)=>compare(a.name,b.name));
+  const teamStats=teams.map(row=>({id:row.id,name:row.name,observations:row.observations,species:row.species.size,fishSpecies:row.fishSpecies.size,otherSpecies:row.species.size-row.fishSpecies.size,genera:row.genera.size,groups:row.groups.size})).sort((a,b)=>compare(a.name,b.name));
   const groups=[...groupsMap.values()].sort((a,b)=>compare(a.group,b.group));
   return {excursionId:excursion.id,excursionTitle:excursion.title,datasetName:excursion.datasetName,generatedAt,
     methodology:'Nur aktuell freigegebene Teambeobachtungen. Arten = eindeutige Gattung + Art; Funde ohne Artbestimmung separat. Mehrere Fotos derselben Art zählen einmal pro Team. Kein Ranking.',
     totalReleased:released,distinctSpecies:species.length,withoutSpecies,teams:teamStats,groups,species};
+}
+function teamColor(index) {
+  const h=(index*137.508)%360, s=0.7, l=index%2?0.42:0.52;
+  const a=s*Math.min(l,1-l);
+  const component=n=>Math.round(255*(l-a*Math.max(-1,Math.min((n+h/30)%12-3,9-(n+h/30)%12,1)))).toString(16).padStart(2,'0');
+  return '#'+component(0)+component(8)+component(4);
+}
+export function teamChartsForSummary(summary) {
+  const metrics=[
+    ['Freigegebene Beobachtungen','observations'],
+    ['Identifizierte Arten','species'],
+    ['Identifizierte Fischarten','fishSpecies'],
+    ['Restliche identifizierte Arten','otherSpecies']
+  ];
+  return {
+    excursionTitle:summary.excursionTitle,
+    methodology:'Nur freigegebene Beobachtungen. Arten werden je Team einmal gezählt; dieselbe Art kann bei mehreren Teams vorkommen. Fischarten gehören zur Gruppe Fische.',
+    charts:metrics.map(([title,field])=>{
+      const segments=summary.teams.map((team,index)=>({name:team.name,value:team[field],color:teamColor(index)}));
+      return {title,total:segments.reduce((sum,segment)=>sum+segment.value,0),segments};
+    })
+  };
 }
 export function csvForSummary(summary) {
   const quote = value => '"'+String(value??'').replaceAll('"','""').replace(/^[=+\-@\t\r\n]/,'\'$&')+'"';
@@ -58,10 +81,50 @@ export function pdfForSummary(summary) {
     let str=String(value);while(str.length>max){const part=str.slice(0,max);write(part,size,bold);str=str.slice(max);}
     write(str,size,bold);
   }
-  function write(value,size,bold) {page.push(`BT /${bold?'F2':'F1'} ${size} Tf 48 ${y} Td (${escaped(value)}) Tj ET`);y-=size+7;}
+  function write(value,size,bold) {if(y<54)newPage();page.push(`BT /${bold?'F2':'F1'} ${size} Tf 48 ${y} Td (${escaped(value)}) Tj ET`);y-=size+7;}
+  function pie(chart) {
+    if(y<240)newPage();
+    line(chart.title,12,true);
+    line('Summe über Teams: '+chart.total);
+    const cx=120,cy=y-58,r=52;
+    if(chart.total){
+      let angle=Math.PI/2;
+      for(const segment of chart.segments){
+        if(!segment.value)continue;
+        const end=angle-2*Math.PI*segment.value/chart.total;
+        const rgb=segment.color.match(/[0-9a-f]{2}/g).map(c=>(parseInt(c,16)/255).toFixed(3)).join(' ');
+        const n=Math.ceil((angle-end)/(Math.PI/2)),step=(end-angle)/n;
+        let path=`${rgb} rg ${cx} ${cy} m ${(cx+r*Math.cos(angle)).toFixed(3)} ${(cy+r*Math.sin(angle)).toFixed(3)} l`;
+        for(let i=0;i<n;i++){
+          const a=angle+i*step,b=a+step,k=4/3*Math.tan(step/4);
+          const x1=cx+r*(Math.cos(a)-k*Math.sin(a)),y1=cy+r*(Math.sin(a)+k*Math.cos(a));
+          const x2=cx+r*(Math.cos(b)+k*Math.sin(b)),y2=cy+r*(Math.sin(b)-k*Math.cos(b));
+          path+=` ${x1.toFixed(3)} ${y1.toFixed(3)} ${x2.toFixed(3)} ${y2.toFixed(3)} ${(cx+r*Math.cos(b)).toFixed(3)} ${(cy+r*Math.sin(b)).toFixed(3)} c`;
+        }
+        page.push(path+' h f');angle=end;
+      }
+      page.push('0 0 0 rg');
+    }else{
+      const k=(r*0.55228475).toFixed(3);
+      page.push(`0.9 0.94 0.94 rg ${cx+r} ${cy} m ${cx+r} ${cy+Number(k)} ${cx+Number(k)} ${cy+r} ${cx} ${cy+r} c ${cx-Number(k)} ${cy+r} ${cx-r} ${cy+Number(k)} ${cx-r} ${cy} c ${cx-r} ${cy-Number(k)} ${cx-Number(k)} ${cy-r} ${cx} ${cy-r} c ${cx+Number(k)} ${cy-r} ${cx+r} ${cy-Number(k)} ${cx+r} ${cy} c f 0 0 0 rg`);
+    }
+    y-=120;
+    if(!chart.total)line('Keine Daten vorhanden.');
+    for(const segment of chart.segments){
+      if(y<54)newPage();
+      const rgb=segment.color.match(/[0-9a-f]{2}/g).map(c=>(parseInt(c,16)/255).toFixed(3)).join(' ');
+      page.push(`${rgb} rg 48 ${y-2} 8 8 re f 0 0 0 rg`);
+      line('    '+segment.name+': '+segment.value);
+    }
+    y-=10;
+  }
   newPage();line(summary.excursionTitle,16,true);line('Erstellt: '+summary.generatedAt.slice(0,16).replace('T',' ')+' UTC');
   line('Datensatz: '+summary.datasetName);y-=9;
   line('Freigegebene Funde: '+summary.totalReleased+' | Arten: '+summary.distinctSpecies+' | ohne Artbestimmung: '+summary.withoutSpecies,11,true);
+  y-=10;line('Teamdiagramme',12,true);
+  const teamCharts=teamChartsForSummary(summary);
+  line(teamCharts.methodology);
+  for(const chart of teamCharts.charts)pie(chart);
   y-=10;line('Teamvergleich (alphabetisch, keine Rangliste)',12,true);
   for(const t of summary.teams)line(`${t.name}: ${t.observations} Funde, ${t.species} Arten, ${t.genera} Gattungen, ${t.groups} Gruppen`);
   y-=8;line('Organismengruppen',12,true);

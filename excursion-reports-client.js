@@ -31,7 +31,7 @@
     else {const info=await request('/api/excursions','excursion-team-session',{},studentToken());rows=[info.excursion];}
     const old=state.selected;state.excursions=rows;state.selected=rows.find(e=>e.id===old)?.id||rows[0]?.id||'';
     const select=$('reportExcursion');select.replaceChildren();for(const e of rows){const option=document.createElement('option');option.value=e.id;option.textContent=e.title+' · '+(e.datasetName||'');select.append(option);}select.value=state.selected;
-    state.summary=null;renderSummary();state.reports=[];renderReports();
+    state.summary=null;renderSummary();$('reportCharts').replaceChildren();state.reports=[];renderReports();
     status(rows.length+' Exkursion(en) verfügbar.');
   }
   function rows(items,head,fields){return items.map(row=>'<tr>'+fields.map((f,i)=>'<td data-label="'+escapeHtml(head[i])+'">'+escapeHtml(row[f])+'</td>').join('')+'</tr>').join('');}
@@ -39,6 +39,21 @@
   function chart(groups){
     const max=Math.max(1,...groups.map(g=>g.observations));
     return '<div class="report-chart" role="img" aria-label="Balkendiagramm der freigegebenen Beobachtungen je Organismengruppe">'+groups.map(g=>`<div class="report-bar"><span>${escapeHtml(g.group)}</span><div style="--fill:${Math.round(100*g.observations/max)}%"><i></i></div><strong>${g.observations}</strong></div>`).join('')+'</div>';
+  }
+  function renderTeamCharts(data){
+    const el=$('reportCharts');
+    const charts=data.charts.map(chart=>{
+      if(!Number.isFinite(chart.total)||chart.total<0||chart.segments.some(segment=>!/^#[0-9a-f]{6}$/i.test(segment.color)||!Number.isFinite(segment.value)||segment.value<0)||chart.segments.reduce((sum,segment)=>sum+segment.value,0)!==chart.total)throw new Error('Ungültige Diagrammdaten.');
+      let position=0;
+      const stops=chart.segments.filter(segment=>segment.value>0).map(segment=>{
+        const start=position;position+=segment.value/chart.total*100;
+        return `${segment.color} ${start}% ${position}%`;
+      });
+      const pie=chart.total?`conic-gradient(${stops.join(',')})`:'#e4f0f1';
+      const legend=chart.segments.map(segment=>`<li><span class="report-pie-swatch" style="background:${escapeHtml(segment.color)}"></span><span>${escapeHtml(segment.name)}</span><strong>${segment.value}</strong></li>`).join('');
+      return `<section class="report-pie-card"><h5>${escapeHtml(chart.title)}</h5><p>Summe über Teams: ${chart.total}</p><div class="report-pie" role="img" aria-label="${escapeHtml(chart.title)}: ${chart.total}" style="background:${pie}"></div>${chart.total?'':'<p>Keine Daten vorhanden.</p>'}<ul class="report-pie-legend">${legend}</ul></section>`;
+    }).join('');
+    el.innerHTML=`<h4>Teamdiagramme – ${escapeHtml(data.excursionTitle)}</h4><p class="report-method">${escapeHtml(data.methodology)}</p><div class="report-pies">${charts}</div>`;
   }
   function renderSummary(){
     const el=$('reportSummary');if(!el)return;
@@ -49,7 +64,16 @@
       <h4>Artenliste</h4>${table(s.species,['Gruppe','Gattung','Art','Funde','Teams'],['group','genus','species','observations','teams'])}
       <p class="report-method">${escapeHtml(s.methodology)}</p>`;
   }
-  async function loadSummary(){selectedId();state.summary=(await reports('report-summary')).summary;renderSummary();status('Auswertung aktualisiert.');}
+  async function loadSummary(){
+    const id=selectedId(),credential=token(),result=await reports('report-summary',{},credential);
+    if(state.selected!==id||token()!==credential){status('Exkursion oder Anmeldung geändert; bitte erneut laden.');return;}
+    state.summary=result.summary;renderSummary();renderTeamCharts(result.teamCharts);status('Auswertung aktualisiert.');
+  }
+  async function loadTeamCharts(){
+    const id=selectedId(),credential=token()||studentToken(),result=await reports('report-team-charts',{},credential);
+    if(state.selected!==id||(token()||studentToken())!==credential){status('Exkursion oder Anmeldung geändert; bitte erneut laden.');return;}
+    renderTeamCharts(result.teamCharts);status('Teamdiagramme aktualisiert.');
+  }
   async function exportCsv(){selectedId();const result=await reports('report-csv');save(result.data,'text/csv;charset=utf-8',result.filename);status('CSV erstellt.');}
   async function publish(){selectedId();const result=await reports('report-publish');await loadReports();status('PDF-Bericht im Exkursionsordner „Auswertungen“ gespeichert: '+result.report.title);}
   async function loadReports(){selectedId();const credential=token()||studentToken();state.reports=(await reports('report-list',{},credential)).reports||[];renderReports();status(state.reports.length+' Bericht(e) verfügbar.');}
@@ -68,11 +92,12 @@
     const stack=document.querySelector('.access-stack');if(!stack||$('reportToggle'))return;
     const toggle=document.createElement('button');toggle.id='reportToggle';toggle.type='button';toggle.className='access-toggle';toggle.textContent='📊 Auswertungen';toggle.style.background='#176b80';
     const panel=document.createElement('section');panel.id='reportPanel';panel.className='access-panel hidden';
-    panel.innerHTML=`<div class="access-card report-workspace"><h3>Auswertungen – Exkursion</h3><p>Grundauswertung aus freigegebenen Teambeobachtungen. Nur Kursleitung/Administration erstellt Berichte; Teams können veröffentlichte PDFs herunterladen.</p>
-      <div class="report-controls"><button id="reportLoadExc" class="btn" type="button">Exkursionen laden</button><label>Exkursion <select id="reportExcursion"></select></label><button id="reportLoad" class="btn primary" type="button">Auswertung laden</button><button id="reportCsv" class="btn" type="button">CSV (Admin)</button><button id="reportPublish" class="btn good" type="button">PDF veröffentlichen</button></div>
-      <p id="reportStatus" role="status" aria-live="polite">Bitte anmelden und Exkursion laden.</p><div id="reportSummary"></div><h4>Auswertungen – PDF-Berichte</h4><button id="reportLoadFiles" class="btn" type="button">Berichte laden</button><div id="reportFiles"></div></div>`;
+    panel.innerHTML=`<div class="access-card report-workspace"><h3>Auswertungen – Exkursion</h3><p>Teamdiagramme aus freigegebenen Beobachtungen stehen allen angemeldeten Teams zur Verfügung. Kursleitung und Administration können zusätzlich Auswertungen und PDF-Berichte erstellen.</p>
+      <div class="report-controls"><button id="reportLoadExc" class="btn" type="button">Exkursionen laden</button><label>Exkursion <select id="reportExcursion"></select></label><button id="reportLoadCharts" class="btn primary" type="button">Teamdiagramme laden</button><button id="reportLoad" class="btn primary" type="button">Auswertung laden</button><button id="reportCsv" class="btn" type="button">CSV (Admin)</button><button id="reportPublish" class="btn good" type="button">PDF veröffentlichen</button></div>
+      <p id="reportStatus" role="status" aria-live="polite">Bitte anmelden und Exkursion laden.</p><div id="reportCharts"></div><div id="reportSummary"></div><h4>Auswertungen – PDF-Berichte</h4><button id="reportLoadFiles" class="btn" type="button">Berichte laden</button><div id="reportFiles"></div></div>`;
     stack.prepend(panel);stack.prepend(toggle);
     const style=document.createElement('style');style.textContent=`#reportPanel{min-width:0}.report-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}.report-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.report-controls label{display:grid;gap:4px;flex:1 1 210px;min-width:0}.report-controls select{width:100%;padding:8px}.report-table-wrap{overflow-x:auto}.report-table-wrap table{border-collapse:collapse;width:100%;font-size:14px}.report-table-wrap th,.report-table-wrap td{padding:8px;border-bottom:1px solid #c9dfe1;text-align:left}.report-chart{display:grid;gap:7px}.report-bar{display:grid;grid-template-columns:minmax(70px,130px) minmax(0,1fr) 34px;align-items:center;gap:8px;font-size:13px}.report-bar div{height:17px;background:#e4f0f1;border-radius:4px}.report-bar i{display:block;background:#168d9a;width:var(--fill);height:100%;border-radius:4px}.report-file{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:1px solid #d2e3e4;padding:8px}.report-method{font-size:12px;color:#466}
+    .report-pies{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:12px}.report-pie-card{min-width:0;padding:14px;background:#fff;border-radius:12px}.report-pie-card h5{font-size:16px;margin:0 0 6px}.report-pie-card p{margin:0 0 8px;font-size:13px}.report-pie{width:140px;height:140px;border-radius:50%;margin:12px auto}.report-pie-legend{list-style:none;padding:0;margin:0;display:grid;gap:5px}.report-pie-legend li{display:grid;grid-template-columns:12px minmax(0,1fr) auto;align-items:center;gap:8px;font-size:14px;overflow-wrap:anywhere}.report-pie-swatch{width:12px;height:12px;border-radius:3px}
     @media (max-width:600px) and (orientation:portrait){
       body:has(#atlas:not(.hidden) #reportPanel:not(.hidden)) header{padding:8px 12px}
       body:has(#atlas:not(.hidden) #reportPanel:not(.hidden)) .top{gap:6px}
@@ -97,10 +122,10 @@
       .report-bar span{overflow-wrap:anywhere}
     }`;document.head.append(style);
     toggle.onclick=()=>panel.classList.toggle('hidden');$('reportLoadExc').onclick=()=>safe(loadExcursions);
-    $('reportLoad').onclick=()=>safe(loadSummary);$('reportCsv').onclick=()=>safe(exportCsv);
+    $('reportLoad').onclick=()=>safe(loadSummary);$('reportLoadCharts').onclick=()=>safe(loadTeamCharts);$('reportCsv').onclick=()=>safe(exportCsv);
     $('reportPublish').onclick=()=>safe(publish);$('reportLoadFiles').onclick=()=>safe(loadReports);
-    $('reportExcursion').onchange=()=>{state.selected=$('reportExcursion').value;state.summary=null;state.reports=[];renderSummary();renderReports();};
-    function roleUi(){const isTeam=Boolean(studentToken())&&!token();$('reportLoad').hidden=isTeam;$('reportCsv').hidden=isTeam;$('reportPublish').hidden=isTeam;}
+    $('reportExcursion').onchange=()=>{state.selected=$('reportExcursion').value;state.summary=null;state.reports=[];renderSummary();$('reportCharts').replaceChildren();renderReports();};
+    function roleUi(){const isTeam=Boolean(studentToken())&&!token();$('reportLoad').hidden=isTeam;$('reportCsv').hidden=isTeam;$('reportPublish').hidden=isTeam;if(isTeam){state.summary=null;renderSummary();}if(!token()&&!studentToken())$('reportCharts').replaceChildren();}
     toggle.addEventListener('click',roleUi);window.addEventListener('farbatlas:student-team-session',roleUi);roleUi();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();

@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
-import {summarizeExcursion,csvForSummary,pdfForSummary} from '../netlify/functions/lib/excursion-report-utils.mjs';
+import {summarizeExcursion,teamChartsForSummary,csvForSummary,pdfForSummary} from '../netlify/functions/lib/excursion-report-utils.mjs';
 const id1='AAAAAAAAAAAA',id2='BBBBBBBBBBBB',ex='CCCCCCCCCCCC',other='DDDDDDDDDDDD';
 const excursion={id:ex,title:'Meeresschule',datasetName:'Meer',teams:[{id:id1,name:'Krabben',members:[{name:'Mia B.'}],tokenVersion:0},{id:id2,name:'Seesterne'}]};
 const tax=(group,genus,species,level='art')=>({group,genus,species,level});
@@ -23,6 +23,39 @@ test('CSV maskiert Tabelleneinschleusung, PDF ist PDF mit gültigen Referenzen',
   const csv=csvForSummary(r);assert.ok(csv.startsWith('\ufeff'));assert.ok(csv.includes("'=EVIL()"));
   const pdf=pdfForSummary(r);assert.equal(pdf.subarray(0,8).toString('latin1'),'%PDF-1.4');
   const text=pdf.toString('latin1');assert.ok(text.includes('xref\n'));assert.ok(text.includes('%%EOF'));
+});
+
+test('Teamdiagramme zählen freigegebene Beobachtungen und eindeutige Arten je Team',()=>{
+  const extra=[
+    obs(id1,'8','art','freigegeben','rubra','Korallen'),
+    obs(id1,'9','art','freigegeben','rubra','Korallen'),
+    obs(id2,'10','art','freigegeben','rubra','Korallen'),
+    obs(id2,'11','art','freigegeben','cruentatus','Korallen'),
+    obs(id1,'12','art','in_pruefung','ignotus','Fische')
+  ];
+  const summary=summarizeExcursion(excursion,[...items,...extra]);
+  const result=teamChartsForSummary(summary);
+  assert.deepEqual(result.charts.map(c=>c.total),[8,4,2,2]);
+  assert.deepEqual(result.charts.map(c=>c.segments.map(s=>s.value)),[[4,4],[2,2],[1,1],[1,1]]);
+  assert.deepEqual(result.charts[0].segments.map(s=>s.color),result.charts[3].segments.map(s=>s.color));
+  assert.notEqual(result.charts[0].segments[0].color,result.charts[0].segments[1].color);
+  assert.ok(!JSON.stringify(result).includes('Mia'));
+  const empty=teamChartsForSummary(summarizeExcursion(excursion,[]));
+  assert.ok(empty.charts.every(c=>c.total===0&&c.segments.every(s=>s.value===0)));
+});
+
+test('PDF enthält vier farbige Kreisdiagramme und paginiert lange Teamlegenden',()=>{
+  const teams=Array.from({length:60},(_,i)=>({id:String(i),name:'Team '+String(i).padStart(2,'0')+' '+('Langname '.repeat(12))}));
+  const summary=summarizeExcursion({...excursion,teams},teams.map((team,i)=>obs(team.id,String(i))), '2026-12-18T20:00:00.000Z');
+  const charts=teamChartsForSummary(summary);
+  assert.equal(new Set(charts.charts[0].segments.map(s=>s.color)).size,60);
+  const pdf=pdfForSummary(summary).toString('latin1');
+  for(const chart of charts.charts)assert.ok(pdf.includes(`(${chart.title})`));
+  assert.match(pdf,/ rg [\d.]+ [\d.]+ m [\d.]+ [\d.]+ l .* c h f/);
+  assert.ok(Number(/\/Type \/Pages \/Count (\d+)/.exec(pdf)[1])>4);
+  assert.ok(pdf.includes('%%EOF'));
+  const empty=pdfForSummary(summarizeExcursion(excursion,[])).toString('latin1');
+  assert.ok(empty.includes('(Keine Daten vorhanden.)'));
 });
 
 test('API schützt Zuständigkeit, CSV, alte nicht veröffentlichte Beobachtungen; PDF-Ordner nur eigene Exkursion',async()=>{
@@ -52,6 +85,12 @@ test('API schützt Zuständigkeit, CSV, alte nicht veröffentlichte Beobachtunge
   };
   assert.equal((await req('report-summary')).body.summary.totalReleased,4);
   assert.equal((await req('report-summary',{},student)).status,403);
+  const chartResponse=await req('report-team-charts',{},student);
+  assert.equal(chartResponse.status,200);
+  assert.deepEqual(chartResponse.body.teamCharts.charts.map(c=>c.total),[4,2,2,0]);
+  assert.ok(!JSON.stringify(chartResponse.body).includes('private'));
+  assert.ok(!JSON.stringify(chartResponse.body).includes('cruentatus'));
+  assert.equal((await req('report-team-charts',{},student,other)).status,403);
   assert.equal((await req('report-csv')).status,403);
   assert.equal((await req('report-csv',{},admin)).status,200);
   assert.equal((await req('report-summary',{},leader,other)).status,403);
