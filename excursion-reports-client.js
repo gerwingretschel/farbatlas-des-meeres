@@ -34,8 +34,8 @@
     state.summary=null;renderSummary();state.reports=[];renderReports();
     status(rows.length+' Exkursion(en) verfügbar.');
   }
-  function rows(items,fields){return items.map(row=>'<tr>'+fields.map(f=>'<td>'+escapeHtml(row[f])+'</td>').join('')+'</tr>').join('');}
-  const table=(items,head,fields)=>'<div class="report-table-wrap"><table><thead><tr>'+head.map(h=>'<th>'+escapeHtml(h)+'</th>').join('')+'</tr></thead><tbody>'+rows(items,fields)+'</tbody></table></div>';
+  function rows(items,head,fields){return items.map(row=>'<tr>'+fields.map((f,i)=>'<td data-label="'+escapeHtml(head[i])+'">'+escapeHtml(row[f])+'</td>').join('')+'</tr>').join('');}
+  const table=(items,head,fields)=>'<div class="report-table-wrap"><table><thead><tr>'+head.map(h=>'<th scope="col">'+escapeHtml(h)+'</th>').join('')+'</tr></thead><tbody>'+rows(items,head,fields)+'</tbody></table></div>';
   function chart(groups){
     const max=Math.max(1,...groups.map(g=>g.observations));
     return '<div class="report-chart" role="img" aria-label="Balkendiagramm der freigegebenen Beobachtungen je Organismengruppe">'+groups.map(g=>`<div class="report-bar"><span>${escapeHtml(g.group)}</span><div style="--fill:${Math.round(100*g.observations/max)}%"><i></i></div><strong>${g.observations}</strong></div>`).join('')+'</div>';
@@ -72,7 +72,30 @@
       <div class="report-controls"><button id="reportLoadExc" class="btn" type="button">Exkursionen laden</button><label>Exkursion <select id="reportExcursion"></select></label><button id="reportLoad" class="btn primary" type="button">Auswertung laden</button><button id="reportCsv" class="btn" type="button">CSV (Admin)</button><button id="reportPublish" class="btn good" type="button">PDF veröffentlichen</button></div>
       <p id="reportStatus" role="status" aria-live="polite">Bitte anmelden und Exkursion laden.</p><div id="reportSummary"></div><h4>Auswertungen – PDF-Berichte</h4><button id="reportLoadFiles" class="btn" type="button">Berichte laden</button><div id="reportFiles"></div></div>`;
     stack.prepend(panel);stack.prepend(toggle);
-    const style=document.createElement('style');style.textContent=`.report-workspace{display:grid;gap:12px;min-width:0}.report-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.report-controls label{display:grid;gap:4px;flex:1 1 210px}.report-controls select{width:100%;padding:8px}.report-table-wrap{overflow-x:auto}.report-table-wrap table{border-collapse:collapse;width:100%;font-size:14px}.report-table-wrap th,.report-table-wrap td{padding:8px;border-bottom:1px solid #c9dfe1;text-align:left}.report-chart{display:grid;gap:7px}.report-bar{display:grid;grid-template-columns:minmax(70px,130px) 1fr 34px;align-items:center;gap:8px;font-size:13px}.report-bar div{height:17px;background:#e4f0f1;border-radius:4px}.report-bar i{display:block;background:#168d9a;width:var(--fill);height:100%;border-radius:4px}.report-file{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:1px solid #d2e3e4;padding:8px}.report-method{font-size:12px;color:#466}`;document.head.append(style);
+    const style=document.createElement('style');style.textContent=`#reportPanel{min-width:0}.report-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}.report-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.report-controls label{display:grid;gap:4px;flex:1 1 210px;min-width:0}.report-controls select{width:100%;padding:8px}.report-table-wrap{overflow-x:auto}.report-table-wrap table{border-collapse:collapse;width:100%;font-size:14px}.report-table-wrap th,.report-table-wrap td{padding:8px;border-bottom:1px solid #c9dfe1;text-align:left}.report-chart{display:grid;gap:7px}.report-bar{display:grid;grid-template-columns:minmax(70px,130px) minmax(0,1fr) 34px;align-items:center;gap:8px;font-size:13px}.report-bar div{height:17px;background:#e4f0f1;border-radius:4px}.report-bar i{display:block;background:#168d9a;width:var(--fill);height:100%;border-radius:4px}.report-file{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:1px solid #d2e3e4;padding:8px}.report-method{font-size:12px;color:#466}
+    @media (max-width:600px) and (orientation:portrait){
+      body:has(#atlas:not(.hidden) #reportPanel:not(.hidden)) header{padding:8px 12px}
+      body:has(#atlas:not(.hidden) #reportPanel:not(.hidden)) .top{gap:6px}
+      body:has(#atlas:not(.hidden) #reportPanel:not(.hidden)) .brand b{font-size:17px}
+      body:has(#atlas:not(.hidden) #reportPanel:not(.hidden)) .brand small{font-size:12px}
+      body:has(#atlas:not(.hidden) #reportPanel:not(.hidden)) .top .menu-icon{width:44px;height:44px}
+      #reportPanel{padding:10px}
+      .report-workspace{padding:12px;gap:10px}
+      .report-workspace h3,.report-workspace p{margin:0}
+      .report-controls label{flex-basis:100%}
+      .report-controls .btn{flex:1 1 auto}
+      #reportSummary{min-width:0;overflow-wrap:anywhere}
+      #reportSummary h4{margin:18px 0 8px}
+      .report-table-wrap{overflow:visible}
+      .report-table-wrap table,.report-table-wrap tbody{display:block}
+      .report-table-wrap thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+      .report-table-wrap tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px;padding:10px;background:#fff;border-radius:10px}
+      .report-table-wrap td{min-width:0;padding:0;border:0;overflow-wrap:anywhere}
+      .report-table-wrap td:first-child{grid-column:1/-1;font-weight:700}
+      .report-table-wrap td::before{content:attr(data-label);display:block;color:#466;font-size:12px;font-weight:400}
+      .report-bar{grid-template-columns:minmax(0,90px) minmax(0,1fr) 24px}
+      .report-bar span{overflow-wrap:anywhere}
+    }`;document.head.append(style);
     toggle.onclick=()=>panel.classList.toggle('hidden');$('reportLoadExc').onclick=()=>safe(loadExcursions);
     $('reportLoad').onclick=()=>safe(loadSummary);$('reportCsv').onclick=()=>safe(exportCsv);
     $('reportPublish').onclick=()=>safe(publish);$('reportLoadFiles').onclick=()=>safe(loadReports);
